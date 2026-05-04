@@ -179,6 +179,15 @@
             <input type="number" id="offset-input" value="0" min="0">
         </div>
 
+        <div class="control-group" id="source-group">
+            <label>Sound Source:</label>
+        </div>
+
+        <div class="control-group" id="sample-file-group" style="display: none;">
+            <label>Upload Custom Sample (.wav/.mp3):</label>
+            <input type="file" id="sample-input" accept="audio/wav, audio/mp3, audio/mpeg, audio/ogg">
+        </div>
+
         <div class="control-group" id="buttons-group"
             style="margin-top: 10px; gap: 10px; flex-direction: row; flex-wrap: wrap;">
             <!-- Buttons injected by p5 -->
@@ -195,13 +204,18 @@
 
         // UI Elements
         let pitchSelect, reverbSelect, delaySelect;
-        let scaleSelect, barsSelect, noteSelect;
+        let scaleSelect, barsSelect, noteSelect, sourceSelect;
         let generateBtn, stopBtn, downloadBtn;
+        let sampleInputGroup, sampleInput;
 
         // Audio & State
-        let synth, reverb, delay;
+        let synth, pianoSampler, customSampler;
+        let activeInstrument;
+        let reverb, delay;
         let currentPart;
         let generatedSequence = [];
+        let pianoLoaded = false;
+        let customSampleLoaded = false;
 
         const scales = {
             "User Custom Focus": ['C1', 'C2', 'G2', 'C3', 'E3', 'G3', 'A3', 'B3', 'D4', 'E4', 'G4', 'A4', 'B4', 'D5', 'E5', 'G5', 'A5', 'B5', 'D6', 'E6', 'F#6', 'G6', 'A6'],
@@ -235,6 +249,16 @@
             noteSelect.option('4n');
             noteSelect.selected('16n');
 
+            sourceSelect = createSelect().parent('source-group');
+            sourceSelect.option('Synthesizer');
+            sourceSelect.option('Grand Piano');
+            sourceSelect.option('Custom Sample');
+            sourceSelect.changed(handleSourceChange);
+
+            sampleInputGroup = select('#sample-file-group');
+            sampleInput = select('#sample-input');
+            sampleInput.changed(handleSampleUpload);
+
             generateBtn = createButton('Generate & Play').parent('buttons-group');
             generateBtn.addClass('primary');
             generateBtn.mousePressed(generateAndPlay);
@@ -255,6 +279,106 @@
             synth = new Tone.PolySynth(Tone.Synth, {
                 envelope: { attack: 0.05, decay: 0.1, sustain: 0.3, release: 1 }
             }).connect(delay);
+            activeInstrument = synth;
+        }
+
+        function handleSourceChange() {
+            let val = sourceSelect.value();
+            if (val === 'Synthesizer') {
+                sampleInputGroup.hide();
+                activeInstrument = synth;
+                generateBtn.removeAttribute('disabled');
+                generateBtn.html('Generate & Play');
+            } else if (val === 'Grand Piano') {
+                sampleInputGroup.hide();
+                if (!pianoSampler) {
+                    generateBtn.attribute('disabled', '');
+                    generateBtn.html('Loading Piano...');
+                    pianoSampler = new Tone.Sampler({
+                        urls: {
+                            A0: "A0.mp3",
+                            C1: "C1.mp3",
+                            "D#1": "Ds1.mp3",
+                            "F#1": "Fs1.mp3",
+                            A1: "A1.mp3",
+                            C2: "C2.mp3",
+                            "D#2": "Ds2.mp3",
+                            "F#2": "Fs2.mp3",
+                            A2: "A2.mp3",
+                            C3: "C3.mp3",
+                            "D#3": "Ds3.mp3",
+                            "F#3": "Fs3.mp3",
+                            A3: "A3.mp3",
+                            C4: "C4.mp3",
+                            "D#4": "Ds4.mp3",
+                            "F#4": "Fs4.mp3",
+                            A4: "A4.mp3",
+                            C5: "C5.mp3",
+                            "D#5": "Ds5.mp3",
+                            "F#5": "Fs5.mp3",
+                            A5: "A5.mp3",
+                            C6: "C6.mp3",
+                            "D#6": "Ds6.mp3",
+                            "F#6": "Fs6.mp3",
+                            A6: "A6.mp3",
+                            C7: "C7.mp3",
+                            "D#7": "Ds7.mp3",
+                            "F#7": "Fs7.mp3",
+                            A7: "A7.mp3",
+                            C8: "C8.mp3"
+                        },
+                        release: 1,
+                        baseUrl: "https://tonejs.github.io/audio/salamander/",
+                        onload: () => {
+                            pianoLoaded = true;
+                            activeInstrument = pianoSampler;
+                            generateBtn.removeAttribute('disabled');
+                            generateBtn.html('Generate & Play');
+                        }
+                    }).connect(delay);
+                } else {
+                    activeInstrument = pianoSampler;
+                    if (pianoLoaded) {
+                        generateBtn.removeAttribute('disabled');
+                        generateBtn.html('Generate & Play');
+                    }
+                }
+            } else if (val === 'Custom Sample') {
+                sampleInputGroup.style('display', 'flex');
+                if (!customSampleLoaded) {
+                    generateBtn.attribute('disabled', '');
+                    generateBtn.html('Waiting for Sample...');
+                } else {
+                    activeInstrument = customSampler;
+                    generateBtn.removeAttribute('disabled');
+                    generateBtn.html('Generate & Play');
+                }
+            }
+        }
+
+        function handleSampleUpload() {
+            let file = sampleInput.elt.files[0];
+            if (file) {
+                generateBtn.attribute('disabled', '');
+                generateBtn.html('Loading Sample...');
+                let url = URL.createObjectURL(file);
+                
+                if (customSampler) {
+                    customSampler.dispose();
+                }
+
+                customSampler = new Tone.Sampler({
+                    urls: {
+                        C4: url
+                    },
+                    onload: () => {
+                        customSampleLoaded = true;
+                        activeInstrument = customSampler;
+                        generateBtn.removeAttribute('disabled');
+                        generateBtn.html('Generate & Play');
+                    }
+                }).connect(delay);
+            }
         }
 
         function handleFile(file) {
@@ -367,7 +491,7 @@
             currentPart = new Tone.Part((time, value) => {
                 reverb.wet.rampTo(value.reverb, 0.05, time);
                 delay.wet.rampTo(value.delay, 0.05, time);
-                synth.triggerAttackRelease(value.note, value.duration, time);
+                activeInstrument.triggerAttackRelease(value.note, value.duration, time);
             }, partEvents).start(0);
             Tone.Transport.start();
         }
