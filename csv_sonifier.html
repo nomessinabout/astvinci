@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>CSV Sonifier</title>
+    <!-- Dependencies -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://unpkg.com/@tonejs/midi"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: rgba(30, 41, 59, 0.7);
+            --accent-color: #38bdf8;
+            --text-color: #f1f5f9;
+            --input-bg: #1e293b;
+            --border-color: #334155;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 40px;
+            display: flex;
+            gap: 30px;
+            height: 100vh;
+            box-sizing: border-box;
+            background-image:
+                radial-gradient(at 0% 0%, hsla(253, 16%, 7%, 1) 0, transparent 50%),
+                radial-gradient(at 50% 0%, hsla(225, 39%, 30%, 1) 0, transparent 50%),
+                radial-gradient(at 100% 0%, hsla(339, 49%, 30%, 1) 0, transparent 50%);
+        }
+
+        #controls {
+            width: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            background: var(--panel-bg);
+            padding: 25px;
+            border-radius: 16px;
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            overflow-y: auto;
+        }
+
+        h2 {
+            margin-top: 0;
+            font-weight: 700;
+            background: linear-gradient(to right, #38bdf8, #818cf8);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        #canvas-container {
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--panel-bg);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            position: relative;
+            overflow: hidden;
+        }
+
+        select,
+        input,
+        button {
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--input-bg);
+            color: white;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+
+        select:focus,
+        input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+        }
+
+        button {
+            cursor: pointer;
+            background: #334155;
+            font-weight: 600;
+            border: none;
+            color: white;
+        }
+
+        button:hover {
+            background: #475569;
+            transform: translateY(-1px);
+        }
+
+        button.primary {
+            background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+            color: white;
+        }
+
+        button.primary:hover {
+            opacity: 0.9;
+        }
+
+        .row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .row>* {
+            flex: 1;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="controls">
+        <h2>CSV Sonifier</h2>
+
+        <div class="control-group" id="file-group">
+            <label>Upload CSV:</label>
+            <!-- file input injected by p5 -->
+        </div>
+
+        <div class="control-group" id="pitch-group">
+            <label>Pitch Column:</label>
+        </div>
+
+        <div class="control-group" id="reverb-group">
+            <label>Reverb Column (Optional):</label>
+        </div>
+
+        <div class="control-group" id="delay-group">
+            <label>Delay Column (Optional):</label>
+        </div>
+
+        <div class="control-group" id="scale-group">
+            <label>Scale/Voicing:</label>
+        </div>
+
+        <div class="control-group" id="bars-group">
+            <div class="row">
+                <div class="control-group">
+                    <label>Length (Bars):</label>
+                    <!-- select injected by p5 -->
+                </div>
+                <div class="control-group">
+                    <label>Note Length:</label>
+                    <!-- select injected by p5 -->
+                </div>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Offset (Skip rows):</label>
+            <input type="number" id="offset-input" value="0" min="0">
+        </div>
+
+        <div class="control-group" id="buttons-group"
+            style="margin-top: 10px; gap: 10px; flex-direction: row; flex-wrap: wrap;">
+            <!-- Buttons injected by p5 -->
+        </div>
+    </div>
+
+    <div id="canvas-container">
+        <!-- Canvas injected by p5 -->
+    </div>
+
+    <script>
+        let csvData = [];
+        let headers = [];
+
+        // UI Elements
+        let pitchSelect, reverbSelect, delaySelect;
+        let scaleSelect, barsSelect, noteSelect;
+        let generateBtn, stopBtn, downloadBtn;
+
+        // Audio & State
+        let synth, reverb, delay;
+        let currentPart;
+        let generatedSequence = [];
+
+        const scales = {
+            "User Custom Focus": ['C1', 'C2', 'G2', 'C3', 'E3', 'G3', 'A3', 'B3', 'D4', 'E4', 'G4', 'A4', 'B4', 'D5', 'E5', 'G5', 'A5', 'B5', 'D6', 'E6', 'F#6', 'G6', 'A6'],
+            "C Major 9 (Wide)": ['C2', 'E2', 'G2', 'B2', 'D3', 'C3', 'E3', 'G3', 'B3', 'D4', 'C4', 'E4', 'G4', 'B4', 'D5', 'C5', 'E5', 'G5', 'B5', 'D6'],
+            "A Minor 11 (Wide)": ['A1', 'C2', 'E2', 'G2', 'B2', 'D3', 'A2', 'C3', 'E3', 'G3', 'B3', 'D4', 'A3', 'C4', 'E4', 'G4', 'B4', 'D5', 'A4', 'C5', 'E5', 'G5', 'B5', 'D6'],
+            "Pentatonic Dream": ['C1', 'D1', 'E1', 'G1', 'A1', 'C2', 'D2', 'E2', 'G2', 'A2', 'C3', 'D3', 'E3', 'G3', 'A3', 'C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5', 'E5', 'G5', 'A5']
+        };
+
+        function setup() {
+            let canvas = createCanvas(800, 400);
+            canvas.parent('canvas-container');
+
+            // Setup UI
+            let fileInput = createFileInput(handleFile);
+            fileInput.parent('file-group');
+
+            pitchSelect = createSelect().parent('pitch-group');
+            reverbSelect = createSelect().parent('reverb-group');
+            delaySelect = createSelect().parent('delay-group');
+
+            scaleSelect = createSelect().parent('scale-group');
+            for (let k in scales) scaleSelect.option(k);
+
+            barsSelect = createSelect().parent(select('#bars-group .row .control-group:nth-child(1)'));
+            [1, 2, 4, 8, 16].forEach(b => barsSelect.option(b));
+            barsSelect.selected('4');
+
+            noteSelect = createSelect().parent(select('#bars-group .row .control-group:nth-child(2)'));
+            noteSelect.option('16n');
+            noteSelect.option('8n');
+            noteSelect.option('4n');
+            noteSelect.selected('16n');
+
+            generateBtn = createButton('Generate & Play').parent('buttons-group');
+            generateBtn.addClass('primary');
+            generateBtn.mousePressed(generateAndPlay);
+
+            stopBtn = createButton('Stop').parent('buttons-group');
+            stopBtn.mousePressed(() => Tone.Transport.stop());
+
+            downloadBtn = createButton('Download MIDI').parent('buttons-group');
+            downloadBtn.mousePressed(downloadMidi);
+
+            setupAudio();
+        }
+
+        function setupAudio() {
+            reverb = new Tone.Reverb({ decay: 3, wet: 0 }).toDestination();
+            delay = new Tone.FeedbackDelay("8n", 0.5).connect(reverb);
+            delay.wet.value = 0;
+            synth = new Tone.PolySynth(Tone.Synth, {
+                envelope: { attack: 0.05, decay: 0.1, sustain: 0.3, release: 1 }
+            }).connect(delay);
+        }
+
+        function handleFile(file) {
+            if (file.type === 'application/vnd.ms-excel' || file.subtype === 'csv' || file.name.endsWith('.csv')) {
+                Papa.parse(file.file, {
+                    header: true,
+                    dynamicTyping: true,
+                    skipEmptyLines: true,
+                    complete: function (results) {
+                        csvData = results.data;
+                        headers = results.meta.fields;
+                        populateDropdowns();
+                    }
+                });
+            } else {
+                alert("Please upload a valid CSV file.");
+            }
+        }
+
+        function populateDropdowns() {
+            pitchSelect.elt.innerHTML = '';
+            reverbSelect.elt.innerHTML = '';
+            delaySelect.elt.innerHTML = '';
+
+            headers.forEach(h => {
+                pitchSelect.option(h);
+                reverbSelect.option(h);
+                delaySelect.option(h);
+            });
+
+            reverbSelect.option('None');
+            reverbSelect.selected('None');
+            delaySelect.option('None');
+            delaySelect.selected('None');
+        }
+
+        function normalizeArr(arr) {
+            let nums = arr.filter(v => typeof v === 'number');
+            if (nums.length === 0) return arr.map(() => 0);
+            let min = Math.min(...nums);
+            let max = Math.max(...nums);
+            if (min === max) return arr.map(() => 0);
+            return arr.map(v => {
+                let val = Number(v);
+                if (isNaN(val)) return 0;
+                return (val - min) / (max - min);
+            });
+        }
+
+        function generateSequence() {
+            if (!csvData.length) return false;
+
+            let pCol = pitchSelect.value();
+            let rCol = reverbSelect.value();
+            let dCol = delaySelect.value();
+
+            let offset = parseInt(document.getElementById('offset-input').value) || 0;
+            let slicedData = csvData.slice(offset);
+
+            if (slicedData.length === 0) {
+                alert("Offset is beyond CSV length.");
+                return false;
+            }
+
+            let pRaw = slicedData.map(row => row[pCol]);
+            let rRaw = rCol === 'None' ? Array(slicedData.length).fill(0) : slicedData.map(row => row[rCol]);
+            let dRaw = dCol === 'None' ? Array(slicedData.length).fill(0) : slicedData.map(row => row[dCol]);
+
+            let pNorm = normalizeArr(pRaw);
+            let rNorm = normalizeArr(rRaw);
+            let dNorm = normalizeArr(dRaw);
+
+            let bars = parseInt(barsSelect.value());
+            let noteLenStr = noteSelect.value();
+            let notesPerBar = noteLenStr === '16n' ? 16 : (noteLenStr === '8n' ? 8 : 4);
+            let maxNotes = bars * notesPerBar;
+
+            let seqLength = Math.min(slicedData.length, maxNotes);
+            let currentScale = scales[scaleSelect.value()];
+
+            generatedSequence = [];
+            let t = 0;
+            let noteDurationSecs = Tone.Time(noteLenStr).toSeconds();
+
+            for (let i = 0; i < seqLength; i++) {
+                let pitchIndex = Math.floor(pNorm[i] * (currentScale.length - 1));
+                let note = currentScale[pitchIndex];
+
+                generatedSequence.push({
+                    time: t,
+                    note: note,
+                    duration: noteLenStr,
+                    durationTicks: noteLenStr.replace('n', ''),
+                    reverb: rNorm[i],
+                    delay: dNorm[i]
+                });
+                t += noteDurationSecs;
+            }
+            return true;
+        }
+
+        async function generateAndPlay() {
+            await Tone.start();
+            Tone.Transport.stop();
+            Tone.Transport.position = 0;
+            if (!generateSequence()) return;
+            if (currentPart) currentPart.dispose();
+
+            let partEvents = generatedSequence.map(item => [item.time, item]);
+            currentPart = new Tone.Part((time, value) => {
+                reverb.wet.rampTo(value.reverb, 0.05, time);
+                delay.wet.rampTo(value.delay, 0.05, time);
+                synth.triggerAttackRelease(value.note, value.duration, time);
+            }, partEvents).start(0);
+            Tone.Transport.start();
+        }
+
+        function draw() {
+            background(15, 23, 42); // Match var(--bg-color)
+
+            if (generatedSequence.length > 0) {
+                fill(255);
+                noStroke();
+                textSize(16);
+                text("Pitch/Reverb/Delay Visualization:", 20, 30);
+
+                let seqLen = generatedSequence.length;
+                let marginX = 20;
+                let marginY = 50;
+                let plotW = width - marginX * 2;
+                let plotH = height - marginY - 20;
+                let w = plotW / seqLen;
+                let currentScale = scales[scaleSelect.value()];
+
+                for (let i = 0; i < seqLen; i++) {
+                    let item = generatedSequence[i];
+                    let pitchIndex = currentScale.indexOf(item.note);
+                    let h = map(pitchIndex, 0, currentScale.length - 1, marginY + plotH, marginY);
+
+                    // Base neutral color (slate grey)
+                    let baseR = 70, baseG = 70, baseB = 90;
+
+                    // Reverb adds Red (making it purple/pink)
+                    let r = baseR + item.reverb * 185;
+                    // Delay adds Green
+                    let g = baseG + item.delay * 185;
+                    // Keep blue somewhat constant but influenced by pitch
+                    let b = baseB + (pitchIndex / currentScale.length) * 50;
+
+                    fill(r, g, b, 220);
+                    stroke(r, g, b);
+                    strokeWeight(1);
+                    rect(marginX + i * w, h, Math.max(w - 2, 2), (marginY + plotH) - h, 4);
+                }
+
+                // Draw Playhead (Red Vertical Line)
+                if (Tone.Transport.state === 'started') {
+                    let noteLenSecs = Tone.Time(noteSelect.value()).toSeconds();
+                    let totalTime = seqLen * noteLenSecs;
+                    let currentTime = Tone.Transport.seconds;
+                    
+                    if (currentTime <= totalTime) {
+                        let playheadX = map(currentTime, 0, totalTime, marginX, marginX + plotW);
+                        
+                        // Glow effect
+                        stroke(255, 59, 48, 40);
+                        strokeWeight(12);
+                        line(playheadX, marginY - 5, playheadX, marginY + plotH + 5);
+                        
+                        // Main Line
+                        stroke(255, 59, 48); // System Red
+                        strokeWeight(3);
+                        line(playheadX, marginY - 10, playheadX, marginY + plotH + 10);
+                    }
+                }
+            } else {
+                fill(148, 163, 184); // Match var(--text-color) secondary
+                noStroke();
+                textSize(16);
+                textAlign(CENTER, CENTER);
+                text("Please upload a CSV, map columns, and click Generate.", width / 2, height / 2);
+                textAlign(LEFT, BASELINE);
+            }
+        }
+
+        function downloadMidi() {
+            if (!generatedSequence.length) {
+                if (!generateSequence()) return;
+            }
+
+            const midi = new Midi();
+            // Standard MIDI File Type 1
+            midi.header.format = 1;
+            // Explicitly set tempo in the header
+            midi.header.setTempo(120);
+
+            const track = midi.addTrack();
+            track.name = "CSV Sonification";
+
+            generatedSequence.forEach(item => {
+                track.addNote({
+                    name: item.note,
+                    time: item.time,
+                    // IMPORTANT: @tonejs/midi needs seconds, not "16n" strings
+                    duration: Tone.Time(item.duration).toSeconds(),
+                    velocity: 0.8
+                });
+
+                // Add Reverb (CC 91) and Delay (CC 94) automation
+                track.addCC({
+                    number: 91,
+                    value: item.reverb,
+                    time: item.time
+                });
+                track.addCC({
+                    number: 94,
+                    value: item.delay,
+                    time: item.time
+                });
+            });
+
+            const midiArray = midi.toArray();
+            const blob = new Blob([midiArray], { type: 'audio/midi' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `sonification_offset_${document.getElementById('offset-input').value}.mid`;
+            document.body.appendChild(link);
+            link.click();
+
+            setTimeout(() => {
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            }, 500);
+        }
+
+    </script>
+</body>
+
+</html>
