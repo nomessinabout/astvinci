@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASTvinci - Sequence Library</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: rgba(30, 41, 59, 0.7);
+            --accent-color: #38bdf8;
+            --text-color: #f1f5f9;
+            --border-color: #334155;
+            --card-bg: rgba(30, 41, 59, 0.5);
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 40px;
+            min-height: 100vh;
+            background-image:
+                radial-gradient(at 0% 0%, hsla(253, 16%, 7%, 1) 0, transparent 50%),
+                radial-gradient(at 50% 0%, hsla(225, 39%, 30%, 1) 0, transparent 50%),
+                radial-gradient(at 100% 0%, hsla(339, 49%, 30%, 1) 0, transparent 50%);
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #38bdf8, #818cf8);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .back-link {
+            color: var(--accent-color);
+            text-decoration: none;
+            font-weight: 600;
+            transition: opacity 0.2s;
+        }
+
+        .back-link:hover {
+            opacity: 0.8;
+        }
+
+        .library-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .sequence-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px;
+            backdrop-filter: blur(12px);
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .sequence-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.3);
+            border-color: var(--accent-color);
+        }
+
+        .sequence-name {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin: 0;
+            color: white;
+        }
+
+        .sequence-meta {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .sequence-info {
+            background: rgba(15, 23, 42, 0.3);
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 0.9rem;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .play-btn {
+            background: var(--accent-color);
+            color: #0f172a;
+        }
+
+        .stop-btn {
+            background: #475569;
+            color: white;
+        }
+
+        .delete-btn {
+            background: #ef4444;
+            color: white;
+            max-width: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 100px 0;
+            color: #94a3b8;
+        }
+
+        .empty-state h2 {
+            color: white;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>Sequence Library</h1>
+            <a href="index.html" class="back-link">← Home</a>
+        </header>
+
+        <div id="library-container" class="library-grid">
+            <!-- Sequences will be injected here -->
+        </div>
+    </div>
+
+    <script>
+        let sequences = [];
+        let synth, reverb, delay;
+        let currentPart = null;
+
+        function init() {
+            loadSequences();
+            setupAudio();
+            renderLibrary();
+        }
+
+        function setupAudio() {
+            reverb = new Tone.Reverb({ decay: 3, wet: 0 }).toDestination();
+            delay = new Tone.FeedbackDelay("8n", 0.5).connect(reverb);
+            delay.wet.value = 0;
+            synth = new Tone.PolySynth(Tone.Synth, {
+                envelope: { attack: 0.05, decay: 0.1, sustain: 0.3, release: 1 }
+            }).connect(delay);
+        }
+
+        function loadSequences() {
+            const stored = localStorage.getItem('astvinci_sequences');
+            sequences = stored ? JSON.parse(stored) : [];
+        }
+
+        function renderLibrary() {
+            const container = document.getElementById('library-container');
+            if (sequences.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state" style="grid-column: 1 / -1;">
+                        <h2>No sequences saved yet.</h2>
+                        <p>Go to the CSV Sonifier and save some of your creations!</p>
+                        <br>
+                        <a href="csv_sonifier.html" class="back-link">Go to Sonifier</a>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = sequences.map((seq, index) => `
+                <div class="sequence-card">
+                    <p class="sequence-name">${seq.name}</p>
+                    <div class="sequence-meta">
+                        <span>${new Date(seq.date).toLocaleDateString()}</span>
+                        <span>${seq.sequence.length} notes</span>
+                    </div>
+                    <div class="sequence-info">
+                        Scale: ${seq.scale}<br>
+                        Duration: ${seq.noteLength}
+                    </div>
+                    <div class="controls">
+                        <button class="play-btn" onclick="playSequence(${index})">Play</button>
+                        <button class="stop-btn" onclick="stopPlayback()">Stop</button>
+                        <button class="delete-btn" onclick="deleteSequence(${index})">×</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function playSequence(index) {
+            await Tone.start();
+            stopPlayback();
+
+            const seqData = sequences[index];
+            const events = seqData.sequence.map(item => [item.time, item]);
+
+            currentPart = new Tone.Part((time, value) => {
+                reverb.wet.rampTo(value.reverb || 0, 0.05, time);
+                delay.wet.rampTo(value.delay || 0, 0.05, time);
+                synth.triggerAttackRelease(value.note, value.duration, time);
+            }, events).start(0);
+
+            Tone.Transport.position = 0;
+            Tone.Transport.start();
+        }
+
+        function stopPlayback() {
+            Tone.Transport.stop();
+            if (currentPart) {
+                currentPart.dispose();
+                currentPart = null;
+            }
+        }
+
+        function deleteSequence(index) {
+            if (confirm("Are you sure you want to delete this sequence?")) {
+                sequences.splice(index, 1);
+                localStorage.setItem('astvinci_sequences', JSON.stringify(sequences));
+                renderLibrary();
+            }
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

@@ -192,6 +192,16 @@
             style="margin-top: 10px; gap: 10px; flex-direction: row; flex-wrap: wrap;">
             <!-- Buttons injected by p5 -->
         </div>
+
+        <div class="control-group" id="save-group" style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 20px;">
+            <label>Save to Library:</label>
+            <div class="row">
+                <input type="text" id="save-name" placeholder="Sequence Name">
+                <button onclick="saveToLibrary()">Save</button>
+            </div>
+            <div id="save-status" style="font-size: 0.8rem; color: var(--accent-color); margin-top: 5px;"></div>
+        </div>
+    </div>
     </div>
 
     <div id="canvas-container">
@@ -614,6 +624,39 @@
                 document.body.removeChild(link);
                 URL.revokeObjectURL(url);
             }, 500);
+        }
+
+        function saveToLibrary() {
+            if (!generatedSequence || generatedSequence.length === 0) {
+                if (!generateSequence()) return;
+            }
+
+            const nameInput = document.getElementById('save-name');
+            const name = nameInput.value.trim() || `Sequence ${new Date().toLocaleString()}`;
+            const status = document.getElementById('save-status');
+
+            const sequenceData = {
+                id: Date.now(),
+                name: name,
+                date: new Date().toISOString(),
+                sequence: generatedSequence,
+                scale: scaleSelect.value(),
+                noteLength: noteSelect.value()
+            };
+
+            try {
+                const stored = localStorage.getItem('astvinci_sequences');
+                const sequences = stored ? JSON.parse(stored) : [];
+                sequences.push(sequenceData);
+                localStorage.setItem('astvinci_sequences', JSON.stringify(sequences));
+                
+                status.innerText = "✓ Saved to library!";
+                nameInput.value = "";
+                setTimeout(() => { status.innerText = ""; }, 3000);
+            } catch (e) {
+                console.error(e);
+                status.innerText = "Error saving: Storage might be full.";
+            }
         }
 
     </script>
