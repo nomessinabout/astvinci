@@ -193,7 +193,8 @@
             <!-- Buttons injected by p5 -->
         </div>
 
-        <div class="control-group" id="save-group" style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 20px;">
+        <div class="control-group" id="save-group"
+            style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 20px;">
             <label>Save to Library:</label>
             <div class="row">
                 <input type="text" id="save-name" placeholder="Sequence Name">
@@ -306,36 +307,36 @@
                     generateBtn.html('Loading Piano...');
                     pianoSampler = new Tone.Sampler({
                         urls: {
-                            A0: "A0.mp3",
-                            C1: "C1.mp3",
+                            "A0": "A0.mp3",
+                            "C1": "C1.mp3",
                             "D#1": "Ds1.mp3",
                             "F#1": "Fs1.mp3",
-                            A1: "A1.mp3",
-                            C2: "C2.mp3",
+                            "A1": "A1.mp3",
+                            "C2": "C2.mp3",
                             "D#2": "Ds2.mp3",
                             "F#2": "Fs2.mp3",
-                            A2: "A2.mp3",
-                            C3: "C3.mp3",
+                            "A2": "A2.mp3",
+                            "C3": "C3.mp3",
                             "D#3": "Ds3.mp3",
                             "F#3": "Fs3.mp3",
-                            A3: "A3.mp3",
-                            C4: "C4.mp3",
+                            "A3": "A3.mp3",
+                            "C4": "C4.mp3",
                             "D#4": "Ds4.mp3",
                             "F#4": "Fs4.mp3",
-                            A4: "A4.mp3",
-                            C5: "C5.mp3",
+                            "A4": "A4.mp3",
+                            "C5": "C5.mp3",
                             "D#5": "Ds5.mp3",
                             "F#5": "Fs5.mp3",
-                            A5: "A5.mp3",
-                            C6: "C6.mp3",
+                            "A5": "A5.mp3",
+                            "C6": "C6.mp3",
                             "D#6": "Ds6.mp3",
                             "F#6": "Fs6.mp3",
-                            A6: "A6.mp3",
-                            C7: "C7.mp3",
+                            "A6": "A6.mp3",
+                            "C7": "C7.mp3",
                             "D#7": "Ds7.mp3",
                             "F#7": "Fs7.mp3",
-                            A7: "A7.mp3",
-                            C8: "C8.mp3"
+                            "A7": "A7.mp3",
+                            "C8": "C8.mp3"
                         },
                         release: 1,
                         baseUrl: "https://tonejs.github.io/audio/salamander/",
@@ -372,7 +373,7 @@
                 generateBtn.attribute('disabled', '');
                 generateBtn.html('Loading Sample...');
                 let url = URL.createObjectURL(file);
-                
+
                 if (customSampler) {
                     customSampler.dispose();
                 }
@@ -549,15 +550,15 @@
                     let noteLenSecs = Tone.Time(noteSelect.value()).toSeconds();
                     let totalTime = seqLen * noteLenSecs;
                     let currentTime = Tone.Transport.seconds;
-                    
+
                     if (currentTime <= totalTime) {
                         let playheadX = map(currentTime, 0, totalTime, marginX, marginX + plotW);
-                        
+
                         // Glow effect
                         stroke(255, 59, 48, 40);
                         strokeWeight(12);
                         line(playheadX, marginY - 5, playheadX, marginY + plotH + 5);
-                        
+
                         // Main Line
                         stroke(255, 59, 48); // System Red
                         strokeWeight(3);
@@ -649,7 +650,7 @@
                 const sequences = stored ? JSON.parse(stored) : [];
                 sequences.push(sequenceData);
                 localStorage.setItem('astvinci_sequences', JSON.stringify(sequences));
-                
+
                 status.innerText = "✓ Saved to library!";
                 nameInput.value = "";
                 setTimeout(() => { status.innerText = ""; }, 3000);

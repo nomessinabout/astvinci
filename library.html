@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ASTvinci - Sequence Library</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script src="audio.js"></script>
     <style>
         :root {
             --bg-color: #0f172a;
@@ -173,22 +174,11 @@
 
     <script>
         let sequences = [];
-        let synth, reverb, delay;
         let currentPart = null;
 
         function init() {
             loadSequences();
-            setupAudio();
             renderLibrary();
-        }
-
-        function setupAudio() {
-            reverb = new Tone.Reverb({ decay: 3, wet: 0 }).toDestination();
-            delay = new Tone.FeedbackDelay("8n", 0.5).connect(reverb);
-            delay.wet.value = 0;
-            synth = new Tone.PolySynth(Tone.Synth, {
-                envelope: { attack: 0.05, decay: 0.1, sustain: 0.3, release: 1 }
-            }).connect(delay);
         }
 
         function loadSequences() {
@@ -238,9 +228,9 @@
             const events = seqData.sequence.map(item => [item.time, item]);
 
             currentPart = new Tone.Part((time, value) => {
-                reverb.wet.rampTo(value.reverb || 0, 0.05, time);
-                delay.wet.rampTo(value.delay || 0, 0.05, time);
-                synth.triggerAttackRelease(value.note, value.duration, time);
+                ASTAudio.reverb.wet.rampTo(value.reverb || 0, 0.05, time);
+                ASTAudio.delay.wet.rampTo(value.delay || 0, 0.05, time);
+                ASTAudio.instrument.triggerAttackRelease(value.note, value.duration, time);
             }, events).start(0);
 
             Tone.Transport.position = 0;

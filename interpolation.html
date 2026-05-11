@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASTvinci - Melody Interpolation</title>
+
+    <!-- Magenta.js for MusicVAE -->
+    <script src="https://cdn.jsdelivr.net/npm/@magenta/music@1.23.1/dist/magentamusic.min.js"></script>
+    <!-- Tone.js for playback -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Shared audio engine (Salamander piano + FX) -->
+    <script src="audio.js"></script>
+
+    <style>
+        /* =====================================================
+           DESIGN TOKENS
+           ===================================================== */
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: rgba(30, 41, 59, 0.7);
+            --card-bg: rgba(15, 23, 42, 0.6);
+            --accent-color: #38bdf8;
+            --accent-secondary: #818cf8;
+            --text-color: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --input-bg: #1e293b;
+            --danger: #ef4444;
+            --success: #22c55e;
+        }
+
+        /* =====================================================
+           BASE
+           ===================================================== */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            background-image:
+                radial-gradient(at 0% 0%, hsla(253, 16%, 7%, 1) 0, transparent 50%),
+                radial-gradient(at 50% 0%, hsla(225, 39%, 30%, 1) 0, transparent 50%),
+                radial-gradient(at 100% 0%, hsla(339, 49%, 30%, 1) 0, transparent 50%);
+        }
+
+        /* =====================================================
+           LAYOUT
+           ===================================================== */
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 40px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .app-header h1 {
+            font-size: 1.8rem;
+            font-weight: 800;
+            background: linear-gradient(to right, var(--accent-color), var(--accent-secondary));
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .back-link {
+            color: var(--accent-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        #model-status {
+            font-size: 0.8rem;
+            padding: 5px 12px;
+            border-radius: 20px;
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--danger);
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        #model-status.ready {
+            background: rgba(34, 197, 94, 0.15);
+            color: var(--success);
+        }
+
+        /* =====================================================
+           MAIN CONTENT
+           ===================================================== */
+        .main-content {
+            padding: 30px 40px;
+        }
+
+        /* =====================================================
+           ROWS CONTAINER
+           ===================================================== */
+        #rows-container {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        /* =====================================================
+           INTERPOLATION ROW
+           ===================================================== */
+        .interp-row {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px;
+            backdrop-filter: blur(12px);
+        }
+
+        .row-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+
+        .row-header h3 {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .row-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        /* =====================================================
+           SETUP BAR (selectors before interpolation)
+           ===================================================== */
+        .row-setup {
+            display: flex;
+            gap: 15px;
+            align-items: flex-end;
+            flex-wrap: wrap;
+        }
+
+        .setup-field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .setup-field label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .setup-field.locked-field label {
+            color: var(--accent-color);
+        }
+
+        .locked-name {
+            padding: 8px 12px;
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid var(--accent-color);
+            border-radius: 8px;
+            color: var(--accent-color);
+            font-weight: 600;
+            font-size: 0.85rem;
+            white-space: nowrap;
+        }
+
+        /* =====================================================
+           SEQUENCE STRIP (the horizontal scroll of visualizers)
+           ===================================================== */
+        .sequence-strip {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            padding: 10px 0;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border-color) transparent;
+        }
+
+        .sequence-strip::-webkit-scrollbar { height: 6px; }
+        .sequence-strip::-webkit-scrollbar-track { background: transparent; }
+        .sequence-strip::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+
+        .seq-cell {
+            flex: 0 0 180px;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .seq-cell:hover { border-color: var(--accent-color); }
+
+        .seq-cell.playing {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+        }
+
+        .seq-cell.endpoint { border-color: var(--accent-secondary); }
+
+        .seq-cell-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .seq-cell-label.endpoint-label { color: var(--accent-secondary); }
+
+        .seq-cell svg {
+            width: 164px;
+            height: 60px;
+            display: block;
+        }
+
+        .seq-cell svg rect { rx: 1; }
+
+        /* =====================================================
+           BUTTONS & INPUTS
+           ===================================================== */
+        select, input[type="number"] {
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--input-bg);
+            color: white;
+            font-size: 0.85rem;
+            transition: border-color 0.2s;
+            min-width: 120px;
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
+        }
+
+        input[type="number"] { width: 70px; min-width: 70px; }
+
+        .btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .btn:hover { transform: translateY(-1px); }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-color) 0%, #2563eb 100%);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #334155;
+            color: white;
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-play {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-small { padding: 6px 12px; font-size: 0.8rem; }
+
+        /* =====================================================
+           GLOBAL CONTROLS BAR
+           ===================================================== */
+        .global-controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 25px;
+            padding: 15px 20px;
+            background: var(--panel-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            backdrop-filter: blur(12px);
+            flex-wrap: wrap;
+        }
+
+        .global-controls label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .bpm-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .bpm-group input[type="range"] {
+            width: 120px;
+            accent-color: var(--accent-color);
+        }
+
+        .bpm-value {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--accent-color);
+            min-width: 40px;
+        }
+
+        .spacer { flex-grow: 1; }
+    </style>
+</head>
+
+<body>
+
+    <!-- =====================================================
+         HEADER
+         ===================================================== -->
+    <div class="app-header">
+        <h1>Melody Interpolation</h1>
+        <div class="header-controls">
+            <span id="model-status">Loading Model…</span>
+            <a href="index.html" class="back-link">← Home</a>
+        </div>
+    </div>
+
+    <!-- =====================================================
+         MAIN CONTENT
+         ===================================================== -->
+    <div class="main-content">
+
+        <!-- Global playback controls -->
+        <div class="global-controls">
+            <div class="bpm-group">
+                <label>BPM</label>
+                <input type="range" id="bpm-slider" min="60" max="200" value="120">
+                <span class="bpm-value" id="bpm-display">120</span>
+            </div>
+
+            <button class="btn btn-play" id="btn-play-all" disabled>▶ Play All Rows</button>
+            <button class="btn btn-secondary" id="btn-stop">■ Stop</button>
+
+            <div class="spacer"></div>
+
+            <button class="btn btn-primary" id="btn-add-row">+ Add Row</button>
+        </div>
+
+        <!-- Interpolation rows are appended here -->
+        <div id="rows-container"></div>
+    </div>
+
+    <!-- =====================================================
+         JAVASCRIPT
+         ===================================================== -->
+    <script>
+    /* =========================================================
+       CONSTANTS & CONFIG
+       ========================================================= */
+    const NUM_STEPS = 32;   // 2 bars at 16th-note resolution
+    const STEPS_PER_QUARTER = 4;
+
+    /* =========================================================
+       STATE
+       ========================================================= */
+    const state = {
+        modelReady: false,
+        library: [],       // loaded from localStorage
+        rows: [],          // each: { id, startSeqName, endSeqName, stages, sequences[] }
+        nextRowId: 0,
+        playing: false,
+        currentPlayingCellId: null
+    };
+
+    /* =========================================================
+       MAGENTA MODEL
+       ========================================================= */
+    const vae = new mm.MusicVAE(
+        'https://storage.googleapis.com/magentadata/js/checkpoints/music_vae/mel_2bar_small'
+    );
+
+    /* =========================================================
+       TONE.JS AUDIO — uses shared audio.js module
+       ========================================================= */
+    // ASTAudio.instrument is available immediately (synth fallback)
+    // and upgrades to Salamander piano once samples load.
+
+    /* =========================================================
+       INIT
+       ========================================================= */
+    async function init() {
+        loadLibrary();
+        setupGlobalControls();
+        addRow();
+
+        try {
+            await vae.initialize();
+            state.modelReady = true;
+            const el = document.getElementById('model-status');
+            el.textContent = 'Model Ready';
+            el.classList.add('ready');
+            enableAllInterpolateButtons();
+        } catch (e) {
+            console.error('Model failed to load', e);
+            document.getElementById('model-status').textContent = 'Model Error';
+        }
+    }
+
+    /* =========================================================
+       LIBRARY (localStorage)
+       ========================================================= */
+    function loadLibrary() {
+        const raw = localStorage.getItem('astvinci_sequences');
+        state.library = raw ? JSON.parse(raw) : [];
+    }
+
+    /**
+     * Convert a library sequence (Tone.js format) into a
+     * Magenta quantized NoteSequence suitable for MusicVAE.
+     */
+    function librarySeqToNoteSequence(libSeq) {
+        const noteLength = libSeq.noteLength || '16n';
+        const stepsPerNote = noteLength === '4n' ? 4 : noteLength === '8n' ? 2 : 1;
+
+        const notes = libSeq.sequence.map((item, i) => {
+            const midiPitch = Tone.Frequency(item.note).toMidi();
+            return {
+                pitch: midiPitch,
+                quantizedStartStep: i * stepsPerNote,
+                quantizedEndStep: (i * stepsPerNote) + stepsPerNote
+            };
+        });
+
+        // Trim or pad to NUM_STEPS
+        const trimmed = notes.filter(n => n.quantizedStartStep < NUM_STEPS);
+        trimmed.forEach(n => { if (n.quantizedEndStep > NUM_STEPS) n.quantizedEndStep = NUM_STEPS; });
+
+        return {
+            notes: trimmed,
+            totalQuantizedSteps: NUM_STEPS,
+            quantizationInfo: { stepsPerQuarter: STEPS_PER_QUARTER }
+        };
+    }
+
+    /* =========================================================
+       GLOBAL CONTROLS
+       ========================================================= */
+    function setupGlobalControls() {
+        const slider = document.getElementById('bpm-slider');
+        const display = document.getElementById('bpm-display');
+        slider.addEventListener('input', () => {
+            display.textContent = slider.value;
+            Tone.Transport.bpm.value = parseInt(slider.value);
+        });
+
+        document.getElementById('btn-add-row').addEventListener('click', addRow);
+        document.getElementById('btn-play-all').addEventListener('click', playAllRows);
+        document.getElementById('btn-stop').addEventListener('click', stopPlayback);
+    }
+
+    function enableAllInterpolateButtons() {
+        document.querySelectorAll('.btn-interpolate').forEach(b => b.disabled = false);
+    }
+
+    /* =========================================================
+       ROW MANAGEMENT
+       ========================================================= */
+    function addRow() {
+        const rowId = state.nextRowId++;
+        const rowData = {
+            id: rowId,
+            startSeqName: null,
+            endSeqName: null,
+            stages: 4,
+            sequences: [],     // NoteSequence objects (start + interps + end)
+            labels: []
+        };
+        state.rows.push(rowData);
+        renderRow(rowData);
+    }
+
+    function removeRow(rowId) {
+        state.rows = state.rows.filter(r => r.id !== rowId);
+        const el = document.getElementById(`row-${rowId}`);
+        if (el) el.remove();
+    }
+
+    /* =========================================================
+       RENDER A SINGLE ROW
+       ========================================================= */
+    function renderRow(rowData) {
+        const container = document.getElementById('rows-container');
+        const rowIndex = state.rows.indexOf(rowData);
+
+        const div = document.createElement('div');
+        div.className = 'interp-row';
+        div.id = `row-${rowData.id}`;
+
+        // Determine if start melody is locked (chained from row above)
+        const prevRow = rowIndex > 0 ? state.rows[rowIndex - 1] : null;
+        const startLocked = prevRow && prevRow.endSeqName;
+
+        if (startLocked) {
+            rowData.startSeqName = prevRow.endSeqName;
+        }
+
+        div.innerHTML = `
+            <div class="row-header">
+                <h3>Row ${rowIndex + 1}</h3>
+                <div class="row-controls">
+                    <button class="btn btn-play btn-small btn-play-row" data-row="${rowData.id}" title="Play this row">▶ Row</button>
+                    ${rowIndex > 0 ? `<button class="btn btn-danger btn-small btn-remove-row" data-row="${rowData.id}">✕</button>` : ''}
+                </div>
+            </div>
+            <div class="row-setup" id="setup-${rowData.id}">
+                ${startLocked
+                    ? `<div class="setup-field locked-field">
+                         <label>Start (from above)</label>
+                         <div class="locked-name">${prevRow.endSeqName}</div>
+                       </div>`
+                    : `<div class="setup-field">
+                         <label>Start Melody</label>
+                         <select class="sel-start" data-row="${rowData.id}">
+                             <option value="">— Pick —</option>
+                             ${state.library.map(s => `<option value="${s.name}">${s.name}</option>`).join('')}
+                         </select>
+                       </div>`
+                }
+                <div class="setup-field">
+                    <label>End Melody</label>
+                    <select class="sel-end" data-row="${rowData.id}">
+                        <option value="">— Pick —</option>
+                        ${state.library.map(s => `<option value="${s.name}">${s.name}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="setup-field">
+                    <label>Stages</label>
+                    <input type="number" class="inp-stages" data-row="${rowData.id}" value="${rowData.stages}" min="2" max="16">
+                </div>
+                <button class="btn btn-primary btn-interpolate" data-row="${rowData.id}" ${state.modelReady ? '' : 'disabled'}>
+                    Interpolate
+                </button>
+            </div>
+            <div class="sequence-strip" id="strip-${rowData.id}"></div>
+        `;
+
+        container.appendChild(div);
+
+        // --- Wire events ---
+        const selStart = div.querySelector('.sel-start');
+        if (selStart) {
+            selStart.addEventListener('change', e => { rowData.startSeqName = e.target.value || null; });
+        }
+
+        div.querySelector('.sel-end').addEventListener('change', e => { rowData.endSeqName = e.target.value || null; });
+        div.querySelector('.inp-stages').addEventListener('change', e => { rowData.stages = parseInt(e.target.value) || 4; });
+
+        div.querySelector('.btn-interpolate').addEventListener('click', () => runInterpolation(rowData.id));
+
+        div.querySelector('.btn-play-row').addEventListener('click', () => playRow(rowData.id));
+
+        const removeBtn = div.querySelector('.btn-remove-row');
+        if (removeBtn) removeBtn.addEventListener('click', () => removeRow(rowData.id));
+    }
+
+    /* =========================================================
+       INTERPOLATION
+       ========================================================= */
+    async function runInterpolation(rowId) {
+        const rowData = state.rows.find(r => r.id === rowId);
+        if (!rowData || !state.modelReady) return;
+
+        if (!rowData.startSeqName || !rowData.endSeqName) {
+            alert('Please select both a start and end melody.');
+            return;
+        }
+
+        const libStart = state.library.find(s => s.name === rowData.startSeqName);
+        const libEnd = state.library.find(s => s.name === rowData.endSeqName);
+        if (!libStart || !libEnd) { alert('Selected melodies not found in library.'); return; }
+
+        // Disable the button and show progress
+        const btn = document.querySelector(`.btn-interpolate[data-row="${rowId}"]`);
+        btn.disabled = true;
+        btn.textContent = 'Interpolating…';
+
+        try {
+            const nsStart = librarySeqToNoteSequence(libStart);
+            const nsEnd = librarySeqToNoteSequence(libEnd);
+
+            // MusicVAE.interpolate returns `stages` sequences including the endpoints
+            const interpolated = await vae.interpolate([nsStart, nsEnd], rowData.stages);
+
+            // Build the full chain: original start + interpolated midpoints + original end
+            // interpolated[0] is MusicVAE's reconstruction of start, last is reconstruction of end
+            // We use the raw originals as the true endpoints for accuracy
+            rowData.sequences = [nsStart, ...interpolated.slice(1, -1), nsEnd];
+
+            rowData.labels = [
+                rowData.startSeqName,
+                ...interpolated.slice(1, -1).map((_, i) => `Step ${i + 1}`),
+                rowData.endSeqName
+            ];
+
+            renderStrip(rowData);
+            document.getElementById('btn-play-all').disabled = false;
+        } catch (e) {
+            console.error('Interpolation error:', e);
+            alert('Interpolation failed. Check the console for details.');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Interpolate';
+        }
+    }
+
+    /* =========================================================
+       RENDER SEQUENCE STRIP (SVG visualizers)
+       ========================================================= */
+    function renderStrip(rowData) {
+        const strip = document.getElementById(`strip-${rowData.id}`);
+        strip.innerHTML = '';
+
+        rowData.sequences.forEach((seq, i) => {
+            const isEndpoint = (i === 0 || i === rowData.sequences.length - 1);
+            const cellId = `cell-${rowData.id}-${i}`;
+
+            const cell = document.createElement('div');
+            cell.className = `seq-cell${isEndpoint ? ' endpoint' : ''}`;
+            cell.id = cellId;
+
+            const label = document.createElement('div');
+            label.className = `seq-cell-label${isEndpoint ? ' endpoint-label' : ''}`;
+            label.textContent = rowData.labels[i];
+            cell.appendChild(label);
+
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('width', '164');
+            svg.setAttribute('height', '60');
+            cell.appendChild(svg);
+
+            // Click to play single sequence
+            cell.addEventListener('click', () => playSingleSequence(seq, cellId));
+
+            strip.appendChild(cell);
+
+            // Use Magenta's visualizer to draw the piano roll into the SVG
+            new mm.PianoRollSVGVisualizer(seq, svg, {
+                noteHeight: 3,
+                noteSpacing: 1,
+                noteRGB: isEndpoint ? '129, 140, 248' : '56, 189, 248',
+                activeNoteRGB: '255, 255, 100'
+            });
+        });
+    }
+
+    /* =========================================================
+       PLAYBACK
+       ========================================================= */
+
+    /**
+     * Play a single NoteSequence using Tone.js step-sequencer style.
+     */
+    async function playSingleSequence(noteSeq, cellId) {
+        await Tone.start();
+        stopPlayback();
+
+        highlightCell(cellId);
+
+        const bpm = parseInt(document.getElementById('bpm-slider').value);
+        await playNoteSequence(noteSeq, bpm);
+
+        clearHighlight();
+    }
+
+    /**
+     * Play all sequences in a single row, left to right.
+     */
+    async function playRow(rowId) {
+        const rowData = state.rows.find(r => r.id === rowId);
+        if (!rowData || rowData.sequences.length === 0) return;
+
+        await Tone.start();
+        stopPlayback();
+        state.playing = true;
+
+        const bpm = parseInt(document.getElementById('bpm-slider').value);
+
+        for (let i = 0; i < rowData.sequences.length; i++) {
+            if (!state.playing) break;
+            const cellId = `cell-${rowData.id}-${i}`;
+            highlightCell(cellId);
+            await playNoteSequence(rowData.sequences[i], bpm);
+        }
+
+        clearHighlight();
+        state.playing = false;
+    }
+
+    /**
+     * Play all rows top to bottom.
+     */
+    async function playAllRows() {
+        await Tone.start();
+        stopPlayback();
+        state.playing = true;
+
+        const bpm = parseInt(document.getElementById('bpm-slider').value);
+
+        for (const rowData of state.rows) {
+            if (!state.playing) break;
+            if (rowData.sequences.length === 0) continue;
+
+            for (let i = 0; i < rowData.sequences.length; i++) {
+                if (!state.playing) break;
+                const cellId = `cell-${rowData.id}-${i}`;
+                highlightCell(cellId);
+                await playNoteSequence(rowData.sequences[i], bpm);
+            }
+        }
+
+        clearHighlight();
+        state.playing = false;
+    }
+
+    /**
+     * Core playback: schedule all notes in a NoteSequence and
+     * return a Promise that resolves when playback finishes.
+     */
+    function playNoteSequence(noteSeq, bpm) {
+        return new Promise(resolve => {
+            Tone.Transport.bpm.value = bpm;
+            Tone.Transport.stop();
+            Tone.Transport.position = 0;
+            Tone.Transport.cancel();
+
+            const stepDuration = Tone.Time('16n').toSeconds();
+
+            noteSeq.notes.forEach(note => {
+                const startTime = note.quantizedStartStep * stepDuration;
+                const dur = (note.quantizedEndStep - note.quantizedStartStep) * stepDuration;
+                const noteName = Tone.Frequency(note.pitch, 'midi').toNote();
+
+                Tone.Transport.schedule(time => {
+                    ASTAudio.instrument.triggerAttackRelease(noteName, dur, time);
+                }, startTime);
+            });
+
+            const totalTime = NUM_STEPS * stepDuration;
+            Tone.Transport.schedule(() => {
+                Tone.Transport.stop();
+                resolve();
+            }, totalTime);
+
+            Tone.Transport.start();
+        });
+    }
+
+    function stopPlayback() {
+        state.playing = false;
+        Tone.Transport.stop();
+        Tone.Transport.cancel();
+        clearHighlight();
+    }
+
+    /* =========================================================
+       HIGHLIGHT HELPERS
+       ========================================================= */
+    function highlightCell(cellId) {
+        clearHighlight();
+        const el = document.getElementById(cellId);
+        if (el) {
+            el.classList.add('playing');
+            el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        }
+        state.currentPlayingCellId = cellId;
+    }
+
+    function clearHighlight() {
+        if (state.currentPlayingCellId) {
+            const el = document.getElementById(state.currentPlayingCellId);
+            if (el) el.classList.remove('playing');
+            state.currentPlayingCellId = null;
+        }
+    }
+
+    /* =========================================================
+       BOOT
+       ========================================================= */
+    init();
+    </script>
+</body>
+
+</html>
