@@ -75,6 +75,7 @@
         #canvas-container {
             flex-grow: 1;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
             background: var(--panel-bg);
@@ -82,6 +83,119 @@
             border: 1px solid var(--border-color);
             position: relative;
             overflow: hidden;
+        }
+
+        /* Dataset info card shown above canvas */
+        #dataset-info {
+            display: none;
+            width: 100%;
+            padding: 16px 20px;
+            box-sizing: border-box;
+            background: rgba(15, 23, 42, 0.6);
+            border-bottom: 1px solid var(--border-color);
+            gap: 14px;
+            align-items: center;
+        }
+        #dataset-info.visible {
+            display: flex;
+        }
+        #dataset-info img {
+            width: 120px;
+            height: 120px;
+            border-radius: 12px;
+            object-fit: cover;
+            border: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+        #dataset-info .info-text {
+            flex: 1;
+            min-width: 0;
+        }
+        #dataset-info .info-text h3 {
+            margin: 0 0 4px 0;
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-color);
+        }
+        #dataset-info .info-text p {
+            margin: 0;
+            font-size: 0.78rem;
+            color: #94a3b8;
+            line-height: 1.4;
+        }
+        #dataset-info .info-tags {
+            display: flex;
+            gap: 5px;
+            margin-top: 6px;
+            flex-wrap: wrap;
+        }
+        #dataset-info .tag {
+            font-size: 0.65rem;
+            padding: 2px 8px;
+            border-radius: 99px;
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--accent-color);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        /* Playback bar pinned above the canvas */
+        #playback-bar {
+            display: flex;
+            gap: 20px;
+            padding: 10px 20px;
+            width: 100%;
+            box-sizing: border-box;
+            background: rgba(15, 23, 42, 0.5);
+            border-bottom: 1px solid var(--border-color);
+            justify-content: flex-start;
+            align-items: center;
+            flex-wrap: nowrap;
+            position: relative;
+        }
+        #playback-bar .bar-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        #playback-bar label {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            white-space: nowrap;
+            margin: 0;
+        }
+        #playback-bar select, 
+        #playback-bar input {
+            padding: 6px 10px;
+            font-size: 0.8rem;
+            height: 32px;
+        }
+        #playback-bar button {
+            padding: 6px 16px;
+            font-size: 0.8rem;
+            height: 32px;
+        }
+        #playback-bar .save-inline {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            margin-left: auto;
+        }
+        #playback-bar .save-inline input {
+            width: 130px;
+        }
+        #save-status {
+            font-size: 0.7rem;
+            color: var(--accent-color);
+            position: absolute;
+            bottom: -15px;
+            right: 20px;
+        }
+
+        #dataset-info .info-meta {
+            font-size: 0.7rem;
+            color: #64748b;
+            margin-top: 4px;
         }
 
         select,
@@ -140,9 +254,11 @@
     <div id="controls">
         <h2>ASTvinci CSV Sonifier</h2>
 
-        <div class="control-group" id="file-group">
-            <label>Upload CSV:</label>
-            <!-- file input injected by p5 -->
+        <div class="control-group" id="dataset-group">
+            <label>Choose Dataset:</label>
+            <select id="dataset-select">
+                <option value="">— Select a dataset —</option>
+            </select>
         </div>
 
         <div class="control-group" id="pitch-group">
@@ -161,23 +277,7 @@
             <label>Choose a musical scale</label>
         </div>
 
-        <div class="control-group" id="bars-group">
-            <div class="row">
-                <div class="control-group">
-                    <label>Length (Bars):</label>
-                    <!-- select injected by p5 -->
-                </div>
-                <div class="control-group">
-                    <label>How long is each note ? </label>
-                    <!-- select injected by p5 -->
-                </div>
-            </div>
-        </div>
 
-        <div class="control-group">
-            <label>How many values should be skipped ?</label>
-            <input type="number" id="offset-input" value="0" min="0">
-        </div>
 
         <div class="control-group" id="source-group">
             <label>Sound Source:</label>
@@ -188,35 +288,55 @@
             <input type="file" id="sample-input" accept="audio/wav, audio/mp3, audio/mpeg, audio/ogg">
         </div>
 
-        <div class="control-group" id="buttons-group"
-            style="margin-top: 10px; gap: 10px; flex-direction: row; flex-wrap: wrap;">
-            <!-- Buttons injected by p5 -->
-        </div>
 
-        <div class="control-group" id="save-group"
-            style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 20px;">
-            <label>Save to Library:</label>
-            <div class="row">
-                <input type="text" id="save-name" placeholder="Sequence Name">
-                <button onclick="saveToLibrary()">Save</button>
-            </div>
-            <div id="save-status" style="font-size: 0.8rem; color: var(--accent-color); margin-top: 5px;"></div>
-        </div>
+
+
     </div>
     </div>
 
     <div id="canvas-container">
+        <div id="dataset-info">
+            <img id="dataset-img" src="" alt="">
+            <div class="info-text">
+                <h3 id="dataset-title"></h3>
+                <p id="dataset-desc"></p>
+                <div class="info-meta" id="dataset-meta"></div>
+                <div class="info-tags" id="dataset-tags"></div>
+            </div>
+        </div>
+        <div id="playback-bar">
+            <div id="play-stop-group" class="bar-group">
+                <!-- Play / Stop injected by p5 -->
+            </div>
+            
+            <div class="bar-group">
+                <label>Note Length:</label>
+                <div id="note-length-container"></div>
+            </div>
+
+            <div class="bar-group">
+                <label>Skip:</label>
+                <input type="number" id="offset-input" value="0" min="0" style="width: 60px;">
+            </div>
+
+            <div class="save-inline">
+                <input type="text" id="save-name" placeholder="Sequence name">
+                <button onclick="saveToLibrary()">Save</button>
+                <span id="save-status"></span>
+            </div>
+        </div>
         <!-- Canvas injected by p5 -->
     </div>
 
     <script>
         let csvData = [];
         let headers = [];
+        let datasetManifest = []; // loaded from datasets.json
 
         // UI Elements
         let pitchSelect, reverbSelect, delaySelect;
         let scaleSelect, barsSelect, noteSelect, sourceSelect;
-        let generateBtn, stopBtn, downloadBtn;
+        let generateBtn, stopBtn;
         let sampleInputGroup, sampleInput;
 
         // Audio & State
@@ -229,19 +349,105 @@
         let customSampleLoaded = false;
 
         const scales = {
-            "User Custom Focus": ['C1', 'C2', 'G2', 'C3', 'E3', 'G3', 'A3', 'B3', 'D4', 'E4', 'G4', 'A4', 'B4', 'D5', 'E5', 'G5', 'A5', 'B5', 'D6', 'E6', 'F#6', 'G6', 'A6'],
-            "C Major 9 (Wide)": ['C2', 'E2', 'G2', 'B2', 'D3', 'C3', 'E3', 'G3', 'B3', 'D4', 'C4', 'E4', 'G4', 'B4', 'D5', 'C5', 'E5', 'G5', 'B5', 'D6'],
-            "A Minor 11 (Wide)": ['A1', 'C2', 'E2', 'G2', 'B2', 'D3', 'A2', 'C3', 'E3', 'G3', 'B3', 'D4', 'A3', 'C4', 'E4', 'G4', 'B4', 'D5', 'A4', 'C5', 'E5', 'G5', 'B5', 'D6'],
-            "Pentatonic Dream": ['C1', 'D1', 'E1', 'G1', 'A1', 'C2', 'D2', 'E2', 'G2', 'A2', 'C3', 'D3', 'E3', 'G3', 'A3', 'C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5', 'E5', 'G5', 'A5']
+            "C Major Bright": ['C2', 'D2', 'E2', 'F2', 'G2', 'A2', 'B2', 'C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3', 'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'G5'],
+            "A Minor Deep": ['A1', 'B1', 'C2', 'D2', 'E2', 'F2', 'G2', 'A2', 'B2', 'C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3', 'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'E5'],
+            "Arabic Hijaz (Exotic)": ['D2', 'Eb2', 'F#2', 'G2', 'A2', 'Bb2', 'C3', 'D3', 'Eb3', 'F#3', 'G3', 'A3', 'Bb3', 'C4', 'D4', 'Eb4', 'F#4', 'G4', 'A4', 'Bb4', 'C5', 'D5'],
+            "Pentatonic Zen": ['C2', 'D2', 'E2', 'G2', 'A2', 'C3', 'D3', 'E3', 'G3', 'A3', 'C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5', 'E5', 'G5', 'A5', 'C6'],
+            "Chromatic (Chaos)": ['C2', 'C#2', 'D2', 'D#2', 'E2', 'F2', 'F#2', 'G2', 'G#2', 'A2', 'A#2', 'B2', 'C3', 'C#3', 'D3', 'D#3', 'E3', 'F3', 'F#3', 'G3', 'G#3', 'A3', 'A#3', 'B3', 'C4'],
+            "Cyberpunk (Phrygian)": ['E2', 'F2', 'G2', 'A2', 'B2', 'C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3', 'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5']
         };
+
+        // ── Dataset loading ──────────────────────────────────────
+
+        /** Load the manifest and populate the dataset dropdown */
+        async function loadDatasetManifest() {
+            try {
+                const res = await fetch('datasets/datasets.json');
+                datasetManifest = await res.json();
+                const sel = document.getElementById('dataset-select');
+                datasetManifest.forEach(ds => {
+                    const opt = document.createElement('option');
+                    opt.value = ds.id;
+                    opt.textContent = ds.name;
+                    sel.appendChild(opt);
+                });
+            } catch (e) {
+                console.error('Failed to load dataset manifest:', e);
+            }
+        }
+
+        /** Called when the user picks a dataset from the dropdown */
+        async function handleDatasetChange() {
+            const id = document.getElementById('dataset-select').value;
+            if (!id) return;
+            const ds = datasetManifest.find(d => d.id === id);
+            if (!ds) return;
+
+            // Show info card
+            const infoEl = document.getElementById('dataset-info');
+            document.getElementById('dataset-img').src = ds.image;
+            document.getElementById('dataset-title').textContent = ds.name;
+            document.getElementById('dataset-desc').textContent = ds.description;
+            document.getElementById('dataset-meta').textContent =
+                `${ds.rows.toLocaleString()} rows · Source: ${ds.source}`;
+            const tagsEl = document.getElementById('dataset-tags');
+            tagsEl.innerHTML = '';
+            (ds.tags || []).forEach(t => {
+                const span = document.createElement('span');
+                span.className = 'tag';
+                span.textContent = t;
+                tagsEl.appendChild(span);
+            });
+            infoEl.classList.add('visible');
+
+            // Fetch and parse CSV
+            try {
+                const csvRes = await fetch('datasets/' + ds.file);
+                const csvText = await csvRes.text();
+                Papa.parse(csvText, {
+                    header: true,
+                    dynamicTyping: true,
+                    skipEmptyLines: true,
+                    complete: function (results) {
+                        csvData = results.data;
+                        headers = results.meta.fields;
+                        // Coerce any remaining string-encoded numbers
+                        // (handles quoted numerics that dynamicTyping misses)
+                        csvData.forEach(row => {
+                            headers.forEach(h => {
+                                const v = row[h];
+                                if (typeof v === 'string') {
+                                    const n = Number(v);
+                                    if (!isNaN(n) && v.trim() !== '') row[h] = n;
+                                }
+                            });
+                        });
+                        populateDropdowns();
+                        generateSequence();
+                    }
+                });
+            } catch (e) {
+                console.error('Failed to load CSV:', e);
+                alert('Could not load dataset file.');
+            }
+        }
+
+        // ── p5 setup ─────────────────────────────────────────────
 
         function setup() {
             let canvas = createCanvas(800, 400);
             canvas.parent('canvas-container');
 
-            // Setup UI
-            let fileInput = createFileInput(handleFile);
-            fileInput.parent('file-group');
+            // Load dataset manifest, wire change handler, auto-load first
+            loadDatasetManifest().then(() => {
+                if (datasetManifest.length > 0) {
+                    const sel = document.getElementById('dataset-select');
+                    sel.value = datasetManifest[0].id;
+                    handleDatasetChange();
+                }
+            });
+            document.getElementById('dataset-select')
+                .addEventListener('change', handleDatasetChange);
 
             pitchSelect = createSelect().parent('pitch-group');
             reverbSelect = createSelect().parent('reverb-group');
@@ -250,11 +456,8 @@
             scaleSelect = createSelect().parent('scale-group');
             for (let k in scales) scaleSelect.option(k);
 
-            barsSelect = createSelect().parent(select('#bars-group .row .control-group:nth-child(1)'));
-            [2].forEach(b => barsSelect.option(b));
-            barsSelect.selected('2');
-
-            noteSelect = createSelect().parent(select('#bars-group .row .control-group:nth-child(2)'));
+            noteSelect = createSelect().parent('note-length-container');
+            noteSelect.option('32n');
             noteSelect.option('16n');
             noteSelect.option('8n');
             noteSelect.option('4n');
@@ -270,17 +473,34 @@
             sampleInput = select('#sample-input');
             sampleInput.changed(handleSampleUpload);
 
-            generateBtn = createButton('Generate & Play').parent('buttons-group');
+            generateBtn = createButton('Play').parent('play-stop-group');
             generateBtn.addClass('primary');
             generateBtn.mousePressed(generateAndPlay);
 
-            stopBtn = createButton('Stop').parent('buttons-group');
+            stopBtn = createButton('Stop').parent('play-stop-group');
             stopBtn.mousePressed(() => Tone.Transport.stop());
 
-            downloadBtn = createButton('Download MIDI').parent('buttons-group');
-            downloadBtn.mousePressed(downloadMidi);
-
             setupAudio();
+
+            // ── Auto-regenerate visualizer on any form change ────
+            // Debounce helper: regenerates visualization (not audio)
+            // so the user sees instant feedback while tweaking values.
+            let regenTimer = null;
+            function scheduleRegen() {
+                clearTimeout(regenTimer);
+                regenTimer = setTimeout(() => { generateSequence(); }, 80);
+            }
+
+            // Wire p5 selects
+            pitchSelect.changed(scheduleRegen);
+            reverbSelect.changed(scheduleRegen);
+            delaySelect.changed(scheduleRegen);
+            scaleSelect.changed(scheduleRegen);
+            noteSelect.changed(scheduleRegen);
+
+            // Offset input: 'input' event fires on every keystroke/spin
+            document.getElementById('offset-input')
+                .addEventListener('input', scheduleRegen);
         }
 
         function setupAudio() {
@@ -392,23 +612,6 @@
             }
         }
 
-        function handleFile(file) {
-            if (file.type === 'application/vnd.ms-excel' || file.subtype === 'csv' || file.name.endsWith('.csv')) {
-                Papa.parse(file.file, {
-                    header: true,
-                    dynamicTyping: true,
-                    skipEmptyLines: true,
-                    complete: function (results) {
-                        csvData = results.data;
-                        headers = results.meta.fields;
-                        populateDropdowns();
-                    }
-                });
-            } else {
-                alert("Please upload a valid CSV file.");
-            }
-        }
-
         function populateDropdowns() {
             pitchSelect.elt.innerHTML = '';
             reverbSelect.elt.innerHTML = '';
@@ -462,9 +665,9 @@
             let rNorm = normalizeArr(rRaw);
             let dNorm = normalizeArr(dRaw);
 
-            let bars = parseInt(barsSelect.value());
+            let bars = 2; // fixed at 2 bars
             let noteLenStr = noteSelect.value();
-            let notesPerBar = noteLenStr === '16n' ? 16 : (noteLenStr === '8n' ? 8 : 4);
+            let notesPerBar = parseInt(noteLenStr);
             let maxNotes = bars * notesPerBar;
 
             let seqLength = Math.min(slicedData.length, maxNotes);
@@ -511,38 +714,44 @@
             background(15, 23, 42); // Match var(--bg-color)
 
             if (generatedSequence.length > 0) {
-                fill(255);
-                noStroke();
-                textSize(16);
-                text("Pitch/Reverb/Delay Visualization:", 20, 30);
-
                 let seqLen = generatedSequence.length;
-                let marginX = 20;
-                let marginY = 50;
+                let marginX = 16;
+                let marginY = 16;
                 let plotW = width - marginX * 2;
-                let plotH = height - marginY - 20;
+                let plotH = height - marginY * 2;
                 let w = plotW / seqLen;
                 let currentScale = scales[scaleSelect.value()];
+                let numPitches = currentScale.length;
+                let rowH = plotH / numPitches;
 
+                // Draw faint horizontal grid lines
+                stroke(255, 255, 255, 15);
+                strokeWeight(1);
+                for (let p = 0; p <= numPitches; p++) {
+                    let y = marginY + p * rowH;
+                    line(marginX, y, marginX + plotW, y);
+                }
+
+                // Draw note boxes (piano-roll style)
                 for (let i = 0; i < seqLen; i++) {
                     let item = generatedSequence[i];
                     let pitchIndex = currentScale.indexOf(item.note);
-                    let h = map(pitchIndex, 0, currentScale.length - 1, marginY + plotH, marginY);
+                    // Higher pitches at top
+                    let row = (numPitches - 1) - pitchIndex;
+                    let x = marginX + i * w;
+                    let y = marginY + row * rowH;
+                    let boxW = Math.max(w - 1, 1);
+                    let boxH = Math.max(rowH - 1, 1);
 
-                    // Base neutral color (slate grey)
-                    let baseR = 70, baseG = 70, baseB = 90;
-
-                    // Reverb adds Red (making it purple/pink)
+                    // Color: base blue-slate, reverb adds red, delay adds green
+                    let baseR = 70, baseG = 70, baseB = 120;
                     let r = baseR + item.reverb * 185;
-                    // Delay adds Green
                     let g = baseG + item.delay * 185;
-                    // Keep blue somewhat constant but influenced by pitch
-                    let b = baseB + (pitchIndex / currentScale.length) * 50;
+                    let b = baseB + (pitchIndex / numPitches) * 60;
 
                     fill(r, g, b, 220);
-                    stroke(r, g, b);
-                    strokeWeight(1);
-                    rect(marginX + i * w, h, Math.max(w - 2, 2), (marginY + plotH) - h, 4);
+                    noStroke();
+                    rect(x, y, boxW, boxH, 2);
                 }
 
                 // Draw Playhead (Red Vertical Line)
@@ -570,7 +779,7 @@
                 noStroke();
                 textSize(16);
                 textAlign(CENTER, CENTER);
-                text("Please upload a CSV, map columns, and click Generate.", width / 2, height / 2);
+                text("Select a dataset, map columns, and click Generate.", width / 2, height / 2);
                 textAlign(LEFT, BASELINE);
             }
         }

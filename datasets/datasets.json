@@ -1,0 +1,22 @@
+[
+  {
+    "id": "iris_flowers",
+    "name": "Iris Flowers",
+    "file": "Iris Flowers.csv",
+    "image": "datasets/iris_flowers.png",
+    "description": "The classic Fisher/Anderson Iris flower dataset. 150 samples across 3 species (Setosa, Versicolor, Virginica) with 4 morphological measurements each.",
+    "source": "UCI Machine Learning Repository",
+    "rows": 150,
+    "tags": ["biology", "classification", "botany"]
+  },
+  {
+    "id": "f1_george_russell",
+    "name": "F1 George Russell Telemetry",
+    "file": "F1 George Russel.csv",
+    "image": "datasets/f1_george_russell.png",
+    "description": "Live telemetry data from George Russell's car during an F1 session. Includes speed, throttle, RPM, gear, and brake readings at sub-second intervals.",
+    "source": "OpenF1 API",
+    "rows": 18979,
+    "tags": ["motorsport", "telemetry", "time-series"]
+  }
+]
