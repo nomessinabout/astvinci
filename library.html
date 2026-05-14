@@ -222,6 +222,7 @@
 
         async function playSequence(index) {
             await Tone.start();
+            await ASTAudio.ready;
             stopPlayback();
 
             const seqData = sequences[index];
@@ -246,11 +247,12 @@
         }
 
         function deleteSequence(index) {
-            if (confirm("Are you sure you want to delete this sequence?")) {
-                sequences.splice(index, 1);
-                localStorage.setItem('astvinci_sequences', JSON.stringify(sequences));
-                renderLibrary();
-            }
+            console.log("Deleting sequence at index:", index);
+            stopPlayback();
+            
+            sequences.splice(index, 1);
+            localStorage.setItem('astvinci_sequences', JSON.stringify(sequences));
+            renderLibrary();
         }
 
         init();
