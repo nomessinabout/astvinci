@@ -239,12 +239,14 @@
                 playBtn.innerText = originalText;
                 playBtn.disabled = false;
 
-                const events = seqData.sequence.map(item => [item.time, item]);
+                const noteLen = seqData.noteLength || '16n';
+                const stepDur = Tone.Time(noteLen).toSeconds();
+                const events = seqData.sequence.map((item, i) => [i * stepDur, item]);
 
                 currentPart = new Tone.Part((time, value) => {
                     ASTAudio.reverb.wet.rampTo(value.reverb || 0, 0.05, time);
                     ASTAudio.delay.wet.rampTo(value.delay || 0, 0.05, time);
-                    instrument.triggerAttackRelease(value.note, value.duration, time);
+                    instrument.triggerAttackRelease(value.note, noteLen, time);
                 }, events).start(0);
 
                 Tone.Transport.position = 0;

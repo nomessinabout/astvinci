@@ -8,7 +8,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-    <script src="https://unpkg.com/@tonejs/midi"></script>
     <script src="audio.js"></script>
     <style>
         :root {
@@ -97,9 +96,11 @@
             gap: 14px;
             align-items: center;
         }
+
         #dataset-info.visible {
             display: flex;
         }
+
         #dataset-info img {
             width: 120px;
             height: 120px;
@@ -108,28 +109,33 @@
             border: 1px solid var(--border-color);
             flex-shrink: 0;
         }
+
         #dataset-info .info-text {
             flex: 1;
             min-width: 0;
         }
+
         #dataset-info .info-text h3 {
             margin: 0 0 4px 0;
             font-size: 1rem;
             font-weight: 700;
             color: var(--text-color);
         }
+
         #dataset-info .info-text p {
             margin: 0;
             font-size: 0.78rem;
             color: #94a3b8;
             line-height: 1.4;
         }
+
         #dataset-info .info-tags {
             display: flex;
             gap: 5px;
             margin-top: 6px;
             flex-wrap: wrap;
         }
+
         #dataset-info .tag {
             font-size: 0.65rem;
             padding: 2px 8px;
@@ -140,6 +146,7 @@
             text-transform: uppercase;
             letter-spacing: 0.04em;
         }
+
         /* Playback bar pinned above the canvas */
         #playback-bar {
             display: flex;
@@ -154,37 +161,44 @@
             flex-wrap: nowrap;
             position: relative;
         }
+
         #playback-bar .bar-group {
             display: flex;
             align-items: center;
             gap: 8px;
         }
+
         #playback-bar label {
             font-size: 0.7rem;
             color: #94a3b8;
             white-space: nowrap;
             margin: 0;
         }
-        #playback-bar select, 
+
+        #playback-bar select,
         #playback-bar input {
             padding: 6px 10px;
             font-size: 0.8rem;
             height: 32px;
         }
+
         #playback-bar button {
             padding: 6px 16px;
             font-size: 0.8rem;
             height: 32px;
         }
+
         #playback-bar .save-inline {
             display: flex;
             gap: 6px;
             align-items: center;
             margin-left: auto;
         }
+
         #playback-bar .save-inline input {
             width: 130px;
         }
+
         #save-status {
             font-size: 0.7rem;
             color: var(--accent-color);
@@ -209,6 +223,21 @@
             color: white;
             font-size: 0.9rem;
             transition: all 0.2s;
+        }
+
+        .back-link {
+            color: var(--accent-color);
+            text-decoration: none;
+            font-weight: 600;
+            transition: opacity 0.2s;
+            align-self: flex-end;
+            padding-top: 1em;
+            padding-right: 1em;
+            padding-bottom: .5em;
+        }
+
+        .back-link:hover {
+            opacity: 0.8;
         }
 
         select:focus,
@@ -278,21 +307,15 @@
             <label>Choose a musical scale</label>
         </div>
 
-
-
         <div class="control-group" id="source-group">
             <label>Sound Source:</label>
         </div>
-
-
-
-
-
 
     </div>
     </div>
 
     <div id="canvas-container">
+        <a href="index.html" class="back-link">← Home</a>
         <div id="dataset-info">
             <img id="dataset-img" src="" alt="">
             <div class="info-text">
@@ -306,7 +329,7 @@
             <div id="play-stop-group" class="bar-group">
                 <!-- Play / Stop injected by p5 -->
             </div>
-            
+
             <div class="bar-group">
                 <label>Note Length:</label>
                 <div id="note-length-container"></div>
@@ -451,7 +474,6 @@
             for (let k in scales) scaleSelect.option(k);
 
             noteSelect = createSelect().parent('note-length-container');
-            noteSelect.option('32n');
             noteSelect.option('16n');
             noteSelect.option('8n');
             noteSelect.option('4n');
@@ -583,22 +605,15 @@
             let currentScale = scales[scaleSelect.value()];
 
             generatedSequence = [];
-            let t = 0;
-            let noteDurationSecs = Tone.Time(noteLenStr).toSeconds();
-
             for (let i = 0; i < seqLength; i++) {
                 let pitchIndex = Math.floor(pNorm[i] * (currentScale.length - 1));
                 let note = currentScale[pitchIndex];
 
                 generatedSequence.push({
-                    time: t,
                     note: note,
-                    duration: noteLenStr,
-                    durationTicks: noteLenStr.replace('n', ''),
                     reverb: rNorm[i],
                     delay: dNorm[i]
                 });
-                t += noteDurationSecs;
             }
             return true;
         }
@@ -610,11 +625,14 @@
             if (!generateSequence()) return;
             if (currentPart) currentPart.dispose();
 
-            let partEvents = generatedSequence.map(item => [item.time, item]);
+            const noteLen = noteSelect.value();
+            const stepDur = Tone.Time(noteLen).toSeconds();
+
+            let partEvents = generatedSequence.map((item, i) => [i * stepDur, item]);
             currentPart = new Tone.Part((time, value) => {
                 ASTAudio.reverb.wet.rampTo(value.reverb, 0.05, time);
                 ASTAudio.delay.wet.rampTo(value.delay, 0.05, time);
-                activeInstrument.triggerAttackRelease(value.note, value.duration, time);
+                activeInstrument.triggerAttackRelease(value.note, noteLen, time);
             }, partEvents).start(0);
             Tone.Transport.start();
         }
@@ -693,57 +711,7 @@
             }
         }
 
-        function downloadMidi() {
-            if (!generatedSequence.length) {
-                if (!generateSequence()) return;
-            }
 
-            const midi = new Midi();
-            // Standard MIDI File Type 1
-            midi.header.format = 1;
-            // Explicitly set tempo in the header
-            midi.header.setTempo(120);
-
-            const track = midi.addTrack();
-            track.name = "CSV Sonification";
-
-            generatedSequence.forEach(item => {
-                track.addNote({
-                    name: item.note,
-                    time: item.time,
-                    // IMPORTANT: @tonejs/midi needs seconds, not "16n" strings
-                    duration: Tone.Time(item.duration).toSeconds(),
-                    velocity: 0.8
-                });
-
-                // Add Reverb (CC 91) and Delay (CC 94) automation
-                track.addCC({
-                    number: 91,
-                    value: item.reverb,
-                    time: item.time
-                });
-                track.addCC({
-                    number: 94,
-                    value: item.delay,
-                    time: item.time
-                });
-            });
-
-            const midiArray = midi.toArray();
-            const blob = new Blob([midiArray], { type: 'audio/midi' });
-            const url = URL.createObjectURL(blob);
-
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `sonification_offset_${document.getElementById('offset-input').value}.mid`;
-            document.body.appendChild(link);
-            link.click();
-
-            setTimeout(() => {
-                document.body.removeChild(link);
-                URL.revokeObjectURL(url);
-            }, 500);
-        }
 
         function saveToLibrary() {
             if (!generatedSequence || generatedSequence.length === 0) {
