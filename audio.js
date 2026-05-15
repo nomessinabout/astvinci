@@ -73,7 +73,8 @@
         if (loadingPromises[name]) return loadingPromises[name];
 
         const config = instrumentConfigs[name];
-        if (!config) return Promise.reject(new Error(`Instrument "${name}" not defined.`));
+        //if (!config) return Promise.reject(new Error(`Instrument "${name}" not defined.`));
+        if (!config) return Promise.resolve(synth);
 
         loadingPromises[name] = new Promise((resolve) => {
             console.log(`[ASTAudio] Loading ${name}...`);

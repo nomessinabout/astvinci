@@ -410,10 +410,67 @@
     );
 
     /* =========================================================
-       TONE.JS AUDIO — uses shared audio.js module
+       TONE.JS AUDIO — Cross-fading between two instruments
        ========================================================= */
-    // ASTAudio.instrument is available immediately (synth fallback)
-    // and upgrades to Salamander piano once samples load.
+    // Main fader that blends between Instrument A (start) and Instrument B (end)
+    const crossfader = new Tone.CrossFade().connect(ASTAudio.delay);
+
+    /**
+     * Creates a step-based map of FX values (reverb/delay) from a library sequence.
+     */
+    function getFxMaps(libSeq) {
+        const noteLength = libSeq.noteLength || '16n';
+        const stepsPerNote = noteLength === '4n' ? 4 : noteLength === '8n' ? 2 : 1;
+        const reverbMap = new Array(NUM_STEPS).fill(0);
+        const delayMap = new Array(NUM_STEPS).fill(0);
+
+        if (libSeq && libSeq.sequence) {
+            libSeq.sequence.forEach((item, i) => {
+                const step = i * stepsPerNote;
+                if (step < NUM_STEPS) {
+                    for (let s = step; s < Math.min(step + stepsPerNote, NUM_STEPS); s++) {
+                        reverbMap[s] = item.reverb || 0;
+                        delayMap[s] = item.delay || 0;
+                    }
+                }
+            });
+        }
+        return { reverbMap, delayMap };
+    }
+
+    /**
+     * Prepares two instruments for interpolation playback.
+     * Ensures they are connected to the fader and disconnected from the direct delay.
+     */
+    async function prepareInstruments(startSeqName, endSeqName) {
+        const startSeq = state.library.find(s => s.name === startSeqName);
+        const endSeq = state.library.find(s => s.name === endSeqName);
+        
+        const instAId = startSeq ? startSeq.instrument : 'Synthesizer';
+        const instBId = endSeq ? endSeq.instrument : 'Synthesizer';
+
+        const [instA, instB] = await Promise.all([
+            ASTAudio.getInstrument(instAId),
+            ASTAudio.getInstrument(instBId)
+        ]);
+
+        // Extract FX maps from BOTH melodies to interpolate between them
+        const fxA = getFxMaps(startSeq);
+        const fxB = getFxMaps(endSeq);
+
+        // Route through fader ONLY if instruments are different
+        if (instA === instB) {
+            instA.disconnect();
+            instA.connect(ASTAudio.delay);
+        } else {
+            instA.disconnect();
+            instB.disconnect();
+            instA.connect(crossfader.a);
+            instB.connect(crossfader.b);
+        }
+
+        return { instA, instB, fxA, fxB };
+    }
 
     /* =========================================================
        INIT
@@ -669,7 +726,7 @@
             cell.appendChild(svg);
 
             // Click to play single sequence
-            cell.addEventListener('click', () => playSingleSequence(seq, cellId));
+            cell.addEventListener('click', () => playSingleSequence(seq, cellId, rowData.id, i));
 
             strip.appendChild(cell);
 
@@ -690,16 +747,44 @@
     /**
      * Play a single NoteSequence using Tone.js step-sequencer style.
      */
-    async function playSingleSequence(noteSeq, cellId) {
+    async function playSingleSequence(noteSeq, cellId, rowId, index) {
         await Tone.start();
         stopPlayback();
 
-        highlightCell(cellId);
+        const rowData = state.rows.find(r => r.id === rowId);
+        if (!rowData) return;
 
         const bpm = parseInt(document.getElementById('bpm-slider').value);
-        await playNoteSequence(noteSeq, bpm);
+        const { instA, instB, fxA, fxB } = await prepareInstruments(rowData.startSeqName, rowData.endSeqName);
+        
+        const N = rowData.sequences.length;
+        let fs, fe;
+        
+        if (N <= 1) {
+            fs = 0; fe = 0;
+        } else if (index === 0) {
+            fs = 0; fe = 0;
+        } else if (index === N - 1) {
+            fs = 1; fe = 1;
+        } else {
+            // Interpolated steps: map their range [1, N-2] to fade [0, 1]
+            const totalInterp = N - 2;
+            const interpIdx = index - 1;
+            fs = interpIdx / totalInterp;
+            fe = (interpIdx + 1) / totalInterp;
+        }
 
-        clearHighlight();
+        Tone.Transport.bpm.value = bpm;
+        highlightCell(cellId);
+        
+        const dur = scheduleNoteSequence(noteSeq, 0, instA, instB, fs, fe, index, fxA, fxB);
+        
+        Tone.Transport.schedule(time => {
+            Tone.Draw.schedule(() => clearHighlight(), time);
+            stopPlayback();
+        }, dur);
+
+        Tone.Transport.start();
     }
 
     /**
@@ -714,16 +799,47 @@
         state.playing = true;
 
         const bpm = parseInt(document.getElementById('bpm-slider').value);
+        const { instA, instB, fxA, fxB } = await prepareInstruments(rowData.startSeqName, rowData.endSeqName);
+        const N = rowData.sequences.length;
 
-        for (let i = 0; i < rowData.sequences.length; i++) {
-            if (!state.playing) break;
+        Tone.Transport.bpm.value = bpm;
+        let currentTime = 0;
+
+        for (let i = 0; i < N; i++) {
             const cellId = `cell-${rowData.id}-${i}`;
-            highlightCell(cellId);
-            await playNoteSequence(rowData.sequences[i], bpm);
+            
+            // Schedule highlight
+            Tone.Transport.schedule(time => {
+                Tone.Draw.schedule(() => highlightCell(cellId), time);
+            }, currentTime);
+
+            let fs, fe;
+            if (N <= 1) {
+                fs = 0; fe = 0;
+            } else if (i === 0) {
+                fs = 0; fe = 0;
+            } else if (i === N - 1) {
+                fs = 1; fe = 1;
+            } else {
+                const totalInterp = N - 2;
+                const interpIdx = i - 1;
+                fs = interpIdx / totalInterp;
+                fe = (interpIdx + 1) / totalInterp;
+            }
+
+            const dur = scheduleNoteSequence(rowData.sequences[i], currentTime, instA, instB, fs, fe, i, fxA, fxB);
+            currentTime += dur;
         }
 
-        clearHighlight();
-        state.playing = false;
+        Tone.Transport.schedule(time => {
+            Tone.Draw.schedule(() => {
+                clearHighlight();
+                state.playing = false;
+            }, time);
+            stopPlayback();
+        }, currentTime);
+
+        Tone.Transport.start();
     }
 
     /**
@@ -735,54 +851,98 @@
         state.playing = true;
 
         const bpm = parseInt(document.getElementById('bpm-slider').value);
+        Tone.Transport.bpm.value = bpm;
+        let currentTime = 0;
 
         for (const rowData of state.rows) {
-            if (!state.playing) break;
             if (rowData.sequences.length === 0) continue;
 
-            for (let i = 0; i < rowData.sequences.length; i++) {
-                if (!state.playing) break;
+            const { instA, instB, fxA, fxB } = await prepareInstruments(rowData.startSeqName, rowData.endSeqName);
+            const N = rowData.sequences.length;
+
+            for (let i = 0; i < N; i++) {
                 const cellId = `cell-${rowData.id}-${i}`;
-                highlightCell(cellId);
-                await playNoteSequence(rowData.sequences[i], bpm);
+                
+                Tone.Transport.schedule(time => {
+                    Tone.Draw.schedule(() => highlightCell(cellId), time);
+                }, currentTime);
+
+                let fs, fe;
+                if (N <= 1) {
+                    fs = 0; fe = 0;
+                } else if (i === 0) {
+                    fs = 0; fe = 0;
+                } else if (i === N - 1) {
+                    fs = 1; fe = 1;
+                } else {
+                    const totalInterp = N - 2;
+                    const interpIdx = i - 1;
+                    fs = interpIdx / totalInterp;
+                    fe = (interpIdx + 1) / totalInterp;
+                }
+
+                const dur = scheduleNoteSequence(rowData.sequences[i], currentTime, instA, instB, fs, fe, i, fxA, fxB);
+                currentTime += dur;
             }
         }
 
-        clearHighlight();
-        state.playing = false;
+        Tone.Transport.schedule(time => {
+            Tone.Draw.schedule(() => {
+                clearHighlight();
+                state.playing = false;
+            }, time);
+            stopPlayback();
+        }, currentTime);
+
+        Tone.Transport.start();
     }
 
     /**
-     * Core playback: schedule all notes in a NoteSequence and
-     * return a Promise that resolves when playback finishes.
+     * Schedules all notes in a NoteSequence on the Transport.
+     * Returns the total duration of the sequence in seconds.
      */
-    function playNoteSequence(noteSeq, bpm) {
-        return new Promise(resolve => {
-            Tone.Transport.bpm.value = bpm;
-            Tone.Transport.stop();
-            Tone.Transport.position = 0;
-            Tone.Transport.cancel();
+    function scheduleNoteSequence(noteSeq, startTime, instA, instB, fadeStart, fadeEnd, index, fxA, fxB) {
+        const stepDuration = Tone.Time('16n').toSeconds();
+        const sequenceDuration = NUM_STEPS * stepDuration;
+        const isSame = (instA === instB);
 
-            const stepDuration = Tone.Time('16n').toSeconds();
+        // Schedule fade ramp only if instruments are different
+        if (!isSame) {
+            Tone.Transport.schedule(time => {
+                console.log(`[Audio] Seq ${index} | Crossfade: ${fadeStart.toFixed(2)} -> ${fadeEnd.toFixed(2)}`);
+                crossfader.fade.cancelScheduledValues(time);
+                crossfader.fade.setValueAtTime(fadeStart, time);
+                crossfader.fade.rampTo(fadeEnd, sequenceDuration, time);
+            }, startTime);
+        }
 
-            noteSeq.notes.forEach(note => {
-                const startTime = note.quantizedStartStep * stepDuration;
-                const dur = (note.quantizedEndStep - note.quantizedStartStep) * stepDuration;
-                const noteName = Tone.Frequency(note.pitch, 'midi').toNote();
+        noteSeq.notes.forEach(note => {
+            const noteStart = startTime + note.quantizedStartStep * stepDuration;
+            const dur = (note.quantizedEndStep - note.quantizedStartStep) * stepDuration;
+            const noteName = Tone.Frequency(note.pitch, 'midi').toNote();
 
-                Tone.Transport.schedule(time => {
-                    ASTAudio.instrument.triggerAttackRelease(noteName, dur, time);
-                }, startTime);
-            });
+            // Calculate weighted average of FX based on position in row
+            const step = note.quantizedStartStep;
+            const noteRatio = step / NUM_STEPS;
+            // The mix weight at this exact note time
+            const w = fadeStart + (fadeEnd - fadeStart) * noteRatio;
+            
+            const reverbVal = (fxA.reverbMap[step] * (1 - w)) + (fxB.reverbMap[step] * w);
+            const delayVal = (fxA.delayMap[step] * (1 - w)) + (fxB.delayMap[step] * w);
 
-            const totalTime = NUM_STEPS * stepDuration;
-            Tone.Transport.schedule(() => {
-                Tone.Transport.stop();
-                resolve();
-            }, totalTime);
+            Tone.Transport.schedule(time => {
+                // Update FX wet values just before triggering
+                ASTAudio.reverb.wet.rampTo(reverbVal, 0.05, time);
+                ASTAudio.delay.wet.rampTo(delayVal, 0.05, time);
 
-            Tone.Transport.start();
+                instA.triggerAttackRelease(noteName, dur, time);
+                if (!isSame) {
+                    instB.triggerAttackRelease(noteName, dur, time);
+                }
+            }, noteStart);
         });
+        
+        return sequenceDuration;
     }
 
     function stopPlayback() {
