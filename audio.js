@@ -64,10 +64,11 @@
 
     /**
      * Loads an instrument by name if not already loaded.
-     * @param {string} name - The key from instrumentConfigs.
-     * @returns {Promise<Tone.Sampler>}
+     * @param {string} name - The key from instrumentConfigs or 'Synthesizer'.
+     * @returns {Promise<Tone.Instrument>}
      */
-    function loadInstrument(name) {
+    function getInstrument(name) {
+        if (name === 'Synthesizer') return Promise.resolve(synth);
         if (samplers[name]) return Promise.resolve(samplers[name]);
         if (loadingPromises[name]) return loadingPromises[name];
 
@@ -82,6 +83,7 @@
                 release: 1,
                 onload: () => {
                     samplers[name] = s;
+                    s.name = name; // Tag it
                     console.log(`[ASTAudio] ${name} loaded.`);
                     resolve(s);
                 },
@@ -96,9 +98,12 @@
 
     // Default piano starts loading immediately
     let pianoReady = false;
-    const pianoPromise = loadInstrument('piano').then(() => {
+    const pianoPromise = getInstrument('piano').then(() => {
         pianoReady = true;
     });
+
+    // Tag the fallback synth
+    synth.name = 'Synthesizer';
 
     /* ---------------------------------------------------------
        Public API
@@ -107,7 +112,7 @@
         synth,
         reverb,
         delay,
-        getInstrument: loadInstrument,
+        getInstrument,
         /** Returns piano if loaded, else fallback synth. */
         get instrument() { return samplers['piano'] || synth; },
         get piano() { return samplers['piano']; },

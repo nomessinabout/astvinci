@@ -209,7 +209,8 @@
                     </div>
                     <div class="sequence-info">
                         Scale: ${seq.scale}<br>
-                        Duration: ${seq.noteLength}
+                        Duration: ${seq.noteLength}<br>
+                        Instrument: ${seq.instrument || 'Synthesizer'}
                     </div>
                     <div class="controls">
                         <button class="play-btn" onclick="playSequence(${index})">Play</button>
@@ -221,21 +222,38 @@
         }
 
         async function playSequence(index) {
+            const playBtn = document.querySelectorAll('.play-btn')[index];
+            const originalText = playBtn.innerText;
+            
             await Tone.start();
-            await ASTAudio.ready;
             stopPlayback();
 
             const seqData = sequences[index];
-            const events = seqData.sequence.map(item => [item.time, item]);
+            const instId = seqData.instrument || 'Synthesizer';
+            
+            playBtn.innerText = "Loading...";
+            playBtn.disabled = true;
 
-            currentPart = new Tone.Part((time, value) => {
-                ASTAudio.reverb.wet.rampTo(value.reverb || 0, 0.05, time);
-                ASTAudio.delay.wet.rampTo(value.delay || 0, 0.05, time);
-                ASTAudio.instrument.triggerAttackRelease(value.note, value.duration, time);
-            }, events).start(0);
+            try {
+                const instrument = await ASTAudio.getInstrument(instId);
+                playBtn.innerText = originalText;
+                playBtn.disabled = false;
 
-            Tone.Transport.position = 0;
-            Tone.Transport.start();
+                const events = seqData.sequence.map(item => [item.time, item]);
+
+                currentPart = new Tone.Part((time, value) => {
+                    ASTAudio.reverb.wet.rampTo(value.reverb || 0, 0.05, time);
+                    ASTAudio.delay.wet.rampTo(value.delay || 0, 0.05, time);
+                    instrument.triggerAttackRelease(value.note, value.duration, time);
+                }, events).start(0);
+
+                Tone.Transport.position = 0;
+                Tone.Transport.start();
+            } catch (e) {
+                console.error(e);
+                playBtn.innerText = "Error";
+                setTimeout(() => { playBtn.innerText = originalText; playBtn.disabled = false; }, 2000);
+            }
         }
 
         function stopPlayback() {
