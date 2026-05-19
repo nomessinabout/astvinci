@@ -56,7 +56,7 @@
                 'C6': 'femalevoice_aa_C6.mp3',
                 'F5': 'femalevoice_aa_F5.mp3'
             }
-        }
+        },
     };
 
     const samplers = {}; // Cache of loaded Tone.Sampler instances
@@ -78,20 +78,20 @@
 
         loadingPromises[name] = new Promise((resolve) => {
             console.log(`[ASTAudio] Loading ${name}...`);
-            const s = new Tone.Sampler({
+            const inst = new Tone.Sampler({
                 urls: config.urls,
                 baseUrl: config.baseUrl,
                 release: 1,
                 onload: () => {
-                    samplers[name] = s;
-                    s.name = name; // Tag it
+                    inst.name = name; // Tag for identification
+                    samplers[name] = inst.connect(delay);
                     console.log(`[ASTAudio] ${name} loaded.`);
-                    resolve(s);
+                    resolve(inst);
                 },
                 onerror: (err) => {
                     console.error(`[ASTAudio] Error loading ${name}:`, err);
                 }
-            }).connect(delay);
+            });
         });
 
         return loadingPromises[name];
