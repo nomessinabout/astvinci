@@ -353,6 +353,7 @@
         let csvData = [];
         let headers = [];
         let datasetManifest = []; // loaded from datasets.json
+        let activeDatasetConfig = null; // metadata for current dataset
 
         // UI Elements
         let pitchSelect, reverbSelect, delaySelect;
@@ -399,6 +400,7 @@
             if (!id) return;
             const ds = datasetManifest.find(d => d.id === id);
             if (!ds) return;
+            activeDatasetConfig = ds;
 
             // Show info card
             const infoEl = document.getElementById('dataset-info');
@@ -548,10 +550,16 @@
             reverbSelect.elt.innerHTML = '';
             delaySelect.elt.innerHTML = '';
 
-            headers.forEach(h => {
-                pitchSelect.option(h);
-                reverbSelect.option(h);
-                delaySelect.option(h);
+            const allowedFields = (activeDatasetConfig && activeDatasetConfig.sonifiable_fields) 
+                ? activeDatasetConfig.sonifiable_fields 
+                : headers;
+
+            allowedFields.forEach(h => {
+                if (headers.includes(h)) {
+                    pitchSelect.option(h);
+                    reverbSelect.option(h);
+                    delaySelect.option(h);
+                }
             });
 
             reverbSelect.option('None');
@@ -612,7 +620,9 @@
                 generatedSequence.push({
                     note: note,
                     reverb: rNorm[i],
-                    delay: dNorm[i]
+                    delay: dNorm[i],
+                    rawRow: slicedData[i],
+                    index: offset + i
                 });
             }
             return true;
@@ -659,6 +669,8 @@
                     line(marginX, y, marginX + plotW, y);
                 }
 
+                let hoveredNote = null;
+
                 // Draw note boxes (piano-roll style)
                 for (let i = 0; i < seqLen; i++) {
                     let item = generatedSequence[i];
@@ -676,9 +688,25 @@
                     let g = baseG + item.delay * 185;
                     let b = baseB + (pitchIndex / numPitches) * 60;
 
-                    fill(r, g, b, 220);
-                    noStroke();
+                    // Hover check
+                    if (mouseX >= x && mouseX <= x + boxW && mouseY >= y && mouseY <= y + boxH) {
+                        hoveredNote = item;
+                        // Brighten and add active glow/border
+                        fill(r + 35, g + 35, b + 50, 255);
+                        stroke(255, 255, 255, 200);
+                        strokeWeight(1.5);
+                    } else {
+                        fill(r, g, b, 220);
+                        noStroke();
+                    }
                     rect(x, y, boxW, boxH, 2);
+                }
+
+                // Change cursor to pointer/hand if hovering over a note box
+                if (hoveredNote) {
+                    cursor(HAND);
+                } else {
+                    cursor(ARROW);
                 }
 
                 // Draw Playhead (Red Vertical Line)
@@ -700,6 +728,89 @@
                         strokeWeight(3);
                         line(playheadX, marginY - 10, playheadX, marginY + plotH + 10);
                     }
+                }
+
+                // Draw Tooltip (overlayed at the very end of draw)
+                if (hoveredNote && hoveredNote.rawRow) {
+                    let pCol = pitchSelect.value();
+                    let rCol = reverbSelect.value();
+                    let dCol = delaySelect.value();
+
+                    // Retrieve raw values
+                    let pVal = hoveredNote.rawRow[pCol];
+                    let rVal = rCol !== 'None' ? hoveredNote.rawRow[rCol] : null;
+                    let dVal = dCol !== 'None' ? hoveredNote.rawRow[dCol] : null;
+
+                    // Build tooltip lines
+                    let lines = [
+                        `Row #${hoveredNote.index + 1}`,
+                        `Note: ${hoveredNote.note}`,
+                        `${pCol}: ${pVal !== undefined ? pVal : 'N/A'}`
+                    ];
+                    if (rVal !== null) {
+                        lines.push(`${rCol} (Reverb): ${rVal}`);
+                    }
+                    if (dVal !== null) {
+                        lines.push(`${dCol} (Delay): ${dVal}`);
+                    }
+
+                    // Append tooltip-only metadata fields from dataset manifest
+                    if (activeDatasetConfig && activeDatasetConfig.tooltip_fields) {
+                        activeDatasetConfig.tooltip_fields.forEach(f => {
+                            let val = hoveredNote.rawRow[f];
+                            if (val !== undefined && val !== null) {
+                                lines.push(`${f}: ${val}`);
+                            }
+                        });
+                    }
+
+                    // Format nicely in a premium card
+                    let pad = 12;
+                    let lineH = 18;
+
+                    // Dynamic card width calculation to prevent text clipping
+                    let maxW = 180; // Minimum width
+                    lines.forEach((lineText, idx) => {
+                        let textSz = idx === 0 ? 11 : (idx === 1 ? 13 : 12);
+                        textSize(textSz);
+                        let w = textWidth(lineText);
+                        if (w > maxW) maxW = w;
+                    });
+                    let cardW = maxW + pad * 2;
+                    let cardH = pad * 2 + lines.length * lineH;
+
+                    // Keep tooltip within canvas boundaries
+                    let tx = mouseX + 15;
+                    let ty = mouseY + 15;
+                    if (tx + cardW > width) tx = mouseX - cardW - 15;
+                    if (ty + cardH > height) ty = mouseY - cardH - 15;
+
+                    // Draw floating card background with subtle glowing cyan outline
+                    fill(15, 23, 42, 245);
+                    stroke(56, 189, 248, 120);
+                    strokeWeight(1.5);
+                    rect(tx, ty, cardW, cardH, 8);
+
+                    // Draw text
+                    noStroke();
+                    textAlign(LEFT, TOP);
+                    for (let l = 0; l < lines.length; l++) {
+                        if (l === 0) {
+                            fill(148, 163, 184); // Muted gray
+                            textSize(11);
+                            textStyle(NORMAL);
+                        } else if (l === 1) {
+                            fill(56, 189, 248);  // Cyan Accent for note
+                            textSize(13);
+                            textStyle(BOLD);
+                        } else {
+                            fill(241, 245, 249); // White for column values
+                            textSize(12);
+                            textStyle(NORMAL);
+                        }
+                        text(lines[l], tx + pad, ty + pad + l * lineH);
+                    }
+                    textStyle(NORMAL); // Reset text style for subsequent drawing frames
                 }
             } else {
                 fill(148, 163, 184); // Match var(--text-color) secondary
