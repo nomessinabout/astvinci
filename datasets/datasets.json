@@ -9,11 +9,12 @@
     "rows": 150,
     "tags": ["biology", "classification", "botany"],
     "sonifiable_fields": ["Sepal Length", "Sepal Width", "Petal Length", "Petal Width"],
-    "tooltip_fields": ["Class"]
+    "tooltip_fields": ["Class"],
+    "filterable_fields": ["Class"]
   },
   {
     "id": "f1_george_russell",
-    "name": "F1 George Russell Telemetry",
+    "name": "Formula 1 Telemetry",
     "file": "F1 George Russel.csv",
     "image": "datasets/f1_george_russell.png",
     "description": "Live telemetry data from George Russell's car during an F1 session. Includes speed, throttle, RPM, gear, and brake readings at sub-second intervals.",
@@ -21,6 +22,33 @@
     "rows": 18979,
     "tags": ["motorsport", "telemetry", "time-series"],
     "sonifiable_fields": ["Speed", "Throttle", "ROM", "Gear Number", "Brake"],
-    "tooltip_fields": ["Driver Number", "Date"]
+    "tooltip_fields": ["Driver Number", "Date"],
+    "filterable_fields": []
+  },
+  {
+    "id": "coastal_data_waves",
+    "name": "Wave Measurements",
+    "file": "coastal_data_waves.csv",
+    "image": "datasets/coastal_data_waves.png",
+    "description": "This dataset contains Measured/Calculated wave parameters. Measured and derived wave data from data collected by oceanographic wave measuring buoys anchored at Mooloolaba. Coverage period: 30 months.",
+    "source": "Queensland Government Data - https://data.qld.gov.au/dataset.",
+    "rows": 8760,
+    "tags": ["oceanography", "time-series", "environmental"],
+    "sonifiable_fields": ["Hs","Hmax","Tz","Tp","Peak Direction","SST"],
+    "tooltip_fields": ["Date/Time"],
+    "filterable_fields": []
+  },
+  {
+    "id": "screen_time_behavior",
+    "name": "Screen Time Behavior",
+    "file": "screen_time_behavior.csv",
+    "image": "datasets/screen_time_behavior.jpeg",
+    "description": "This dataset provides a multi-dimensional, longitudinal view of how social media usage and AI-driven digital platforms influence global mental health outcomes from 2010 to 2060.",
+    "source": "https://www.kaggle.com/datasets/abdulmaliklodhra/social-media-addiction-and-mental-health-dataset",
+    "rows": 8760,
+    "tags": ["social-media", "mental-health", "longitudinal"],
+    "sonifiable_fields": ["weekday_screen_hours","weekend_screen_hours","multitasking_frequency","focus_span_minutes","physical_activity_hours_weekly"],
+    "tooltip_fields": ["country","age_group","gender","platform"],
+    "filterable_fields": ["country","age_group","gender","platform"]
   }
 ]

@@ -17,40 +17,49 @@
             --text-color: #f1f5f9;
             --input-bg: #1e293b;
             --border-color: #334155;
+
+            /* Colour-coding matching the visualizer shading */
+            --pitch-color: #7c8aef;   /* blue-indigo (base note hue) */
+            --reverb-color: #f87171;  /* red channel */
+            --delay-color: #4ade80;   /* green channel */
         }
+
+        * { box-sizing: border-box; }
 
         body {
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
             background: var(--bg-color);
             color: var(--text-color);
             margin: 0;
-            padding: 40px;
+            padding: 24px;
             display: flex;
-            gap: 30px;
+            gap: 24px;
             height: 100vh;
-            box-sizing: border-box;
             background-image:
                 radial-gradient(at 0% 0%, hsla(253, 16%, 7%, 1) 0, transparent 50%),
                 radial-gradient(at 50% 0%, hsla(225, 39%, 30%, 1) 0, transparent 50%),
                 radial-gradient(at 100% 0%, hsla(339, 49%, 30%, 1) 0, transparent 50%);
         }
 
-        #controls {
-            width: 320px;
+        /* ── Left sidebar ─────────────────────────────────────── */
+
+        #sidebar {
+            width: 280px;
+            flex-shrink: 0;
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            gap: 16px;
             background: var(--panel-bg);
-            padding: 25px;
+            padding: 20px;
             border-radius: 16px;
             backdrop-filter: blur(12px);
             border: 1px solid var(--border-color);
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
             overflow-y: auto;
         }
 
-        h2 {
-            margin-top: 0;
+        #sidebar h2 {
+            margin: 0;
+            font-size: 1.1rem;
             font-weight: 700;
             background: linear-gradient(to right, #38bdf8, #818cf8);
             background-clip: text;
@@ -58,86 +67,59 @@
             -webkit-text-fill-color: transparent;
         }
 
-        .control-group {
+        #sidebar .control-group {
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 6px;
         }
 
-        label {
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: #94a3b8;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-
-        #canvas-container {
-            flex-grow: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            background: var(--panel-bg);
-            border-radius: 16px;
-            border: 1px solid var(--border-color);
-            position: relative;
-            overflow: hidden;
-        }
-
-        /* Dataset info card shown above canvas */
-        #dataset-info {
+        /* Dataset image – large, rounded */
+        #dataset-img {
             display: none;
             width: 100%;
-            padding: 16px 20px;
-            box-sizing: border-box;
-            background: rgba(15, 23, 42, 0.6);
-            border-bottom: 1px solid var(--border-color);
-            gap: 14px;
-            align-items: center;
-        }
-
-        #dataset-info.visible {
-            display: flex;
-        }
-
-        #dataset-info img {
-            width: 120px;
-            height: 120px;
-            border-radius: 12px;
+            aspect-ratio: 4 / 3;
             object-fit: cover;
+            border-radius: 12px;
             border: 1px solid var(--border-color);
-            flex-shrink: 0;
         }
 
-        #dataset-info .info-text {
-            flex: 1;
-            min-width: 0;
+        #dataset-img.visible { display: block; }
+
+        /* Dataset text info */
+        #dataset-text {
+            display: none;
+            flex-direction: column;
+            gap: 4px;
         }
 
-        #dataset-info .info-text h3 {
-            margin: 0 0 4px 0;
-            font-size: 1rem;
-            font-weight: 700;
-            color: var(--text-color);
-        }
+        #dataset-text.visible { display: flex; }
 
-        #dataset-info .info-text p {
+        #dataset-text h3 {
             margin: 0;
-            font-size: 0.78rem;
+            font-size: 0.95rem;
+            font-weight: 700;
+        }
+
+        #dataset-text p {
+            margin: 0;
+            font-size: 0.75rem;
             color: #94a3b8;
             line-height: 1.4;
         }
 
-        #dataset-info .info-tags {
+        #dataset-text .info-meta {
+            font-size: 0.7rem;
+            color: #64748b;
+        }
+
+        .info-tags {
             display: flex;
             gap: 5px;
-            margin-top: 6px;
             flex-wrap: wrap;
         }
 
-        #dataset-info .tag {
-            font-size: 0.65rem;
+        .tag {
+            font-size: 0.6rem;
             padding: 2px 8px;
             border-radius: 99px;
             background: rgba(56, 189, 248, 0.15);
@@ -147,46 +129,103 @@
             letter-spacing: 0.04em;
         }
 
-        /* Playback bar pinned above the canvas */
-        #playback-bar {
+        /* ── Right main panel ─────────────────────────────────── */
+
+        #main {
+            flex: 1;
+            min-width: 0;
             display: flex;
-            gap: 20px;
-            padding: 10px 20px;
-            width: 100%;
-            box-sizing: border-box;
-            background: rgba(15, 23, 42, 0.5);
+            flex-direction: column;
+            gap: 0;
+            background: var(--panel-bg);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        /* Top-right link */
+        .back-link {
+            color: var(--accent-color);
+            text-decoration: none;
+            font-weight: 600;
+            transition: opacity 0.2s;
+            align-self: flex-end;
+            padding: 10px 16px 0 0;
+            font-size: 0.85rem;
+        }
+
+        .back-link:hover { opacity: 0.8; }
+
+        /* ── Horizontal bars (mapping / filter / playback) ───── */
+
+        .bar {
+            display: flex;
+            gap: 16px;
+            padding: 10px 16px;
+            align-items: center;
+            flex-wrap: wrap;
             border-bottom: 1px solid var(--border-color);
-            justify-content: flex-start;
-            align-items: center;
-            flex-wrap: nowrap;
-            position: relative;
+            flex-shrink: 0;
         }
 
-        #playback-bar .bar-group {
+        .bar:last-child {
+            border-bottom: none;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .bar-group {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
         }
 
-        #playback-bar label {
+        .bar label {
             font-size: 0.7rem;
+            font-weight: 600;
             color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
             white-space: nowrap;
             margin: 0;
         }
 
-        #playback-bar select,
-        #playback-bar input {
-            padding: 6px 10px;
-            font-size: 0.8rem;
-            height: 32px;
+        /* Colour-coded labels matching the piano-roll */
+        .bar label.pitch-label  { color: var(--pitch-color); }
+        .bar label.reverb-label { color: var(--reverb-color); }
+        .bar label.delay-label  { color: var(--delay-color); }
+
+        .bar .separator {
+            width: 1px;
+            height: 20px;
+            background: var(--border-color);
+            flex-shrink: 0;
         }
 
-        #playback-bar button {
-            padding: 6px 16px;
-            font-size: 0.8rem;
-            height: 32px;
+        /* ── Filter bar ───────────────────────────────────────── */
+
+        #filter-bar {
+            display: none;
         }
+
+        #filter-bar.visible {
+            display: flex;
+        }
+
+        /* ── Canvas wrapper ───────────────────────────────────── */
+
+        #canvas-wrapper {
+            flex: 1 1 0;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #canvas-wrapper canvas {
+            display: block;
+        }
+
+        /* ── Playback / controls bar ──────────────────────────── */
 
         #playback-bar .save-inline {
             display: flex;
@@ -195,49 +234,35 @@
             margin-left: auto;
         }
 
-        #playback-bar .save-inline input {
-            width: 130px;
-        }
+        #playback-bar .save-inline input { width: 130px; }
 
         #save-status {
             font-size: 0.7rem;
             color: var(--accent-color);
-            position: absolute;
-            bottom: -15px;
-            right: 20px;
+            margin-left: 4px;
         }
 
-        #dataset-info .info-meta {
-            font-size: 0.7rem;
-            color: #64748b;
-            margin-top: 4px;
+        /* ── Shared form elements ─────────────────────────────── */
+
+        label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
         }
 
         select,
-        input,
-        button {
-            padding: 10px 12px;
+        input[type="text"],
+        input[type="number"] {
+            padding: 6px 10px;
             border-radius: 8px;
             border: 1px solid var(--border-color);
             background: var(--input-bg);
             color: white;
-            font-size: 0.9rem;
-            transition: all 0.2s;
-        }
-
-        .back-link {
-            color: var(--accent-color);
-            text-decoration: none;
-            font-weight: 600;
-            transition: opacity 0.2s;
-            align-self: flex-end;
-            padding-top: 1em;
-            padding-right: 1em;
-            padding-bottom: .5em;
-        }
-
-        .back-link:hover {
-            opacity: 0.8;
+            font-size: 0.8rem;
+            height: 32px;
+            transition: border-color 0.2s;
         }
 
         select:focus,
@@ -248,11 +273,16 @@
         }
 
         button {
-            cursor: pointer;
-            background: #334155;
-            font-weight: 600;
+            padding: 6px 16px;
+            border-radius: 8px;
             border: none;
+            background: #334155;
             color: white;
+            font-size: 0.8rem;
+            font-weight: 600;
+            height: 32px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
         }
 
         button:hover {
@@ -262,81 +292,88 @@
 
         button.primary {
             background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
-            color: white;
         }
 
-        button.primary:hover {
-            opacity: 0.9;
-        }
-
-        .row {
-            display: flex;
-            gap: 10px;
-        }
-
-        .row>* {
-            flex: 1;
-        }
+        button.primary:hover { opacity: 0.9; }
     </style>
 </head>
 
 <body>
-    <div id="controls">
+    <!-- ═══ Left sidebar ═══ -->
+    <div id="sidebar">
         <h2>ASTvinci CSV Sonifier</h2>
 
-        <div class="control-group" id="dataset-group">
-            <label>Choose Dataset:</label>
+        <div class="control-group">
+            <label>Explore Dataset</label>
             <select id="dataset-select">
                 <option value="">— Select a dataset —</option>
             </select>
         </div>
 
-        <div class="control-group" id="pitch-group">
-            <label>What values define pitch ?</label>
-        </div>
+        <img id="dataset-img" src="" alt="">
 
-        <div class="control-group" id="reverb-group">
-            <label>What values define reverb ? (Optional):</label>
+        <div id="dataset-text">
+            <h3 id="dataset-title"></h3>
+            <p id="dataset-desc"></p>
+            <div class="info-meta" id="dataset-meta"></div>
+            <div class="info-tags" id="dataset-tags"></div>
         </div>
-
-        <div class="control-group" id="delay-group">
-            <label>What values define delay ? (Optional):</label>
-        </div>
-
-        <div class="control-group" id="scale-group">
-            <label>Choose a musical scale</label>
-        </div>
-
-        <div class="control-group" id="source-group">
-            <label>Sound Source:</label>
-        </div>
-
-    </div>
     </div>
 
-    <div id="canvas-container">
+    <!-- ═══ Right main panel ═══ -->
+    <div id="main">
         <a href="index.html" class="back-link">← Home</a>
-        <div id="dataset-info">
-            <img id="dataset-img" src="" alt="">
-            <div class="info-text">
-                <h3 id="dataset-title"></h3>
-                <p id="dataset-desc"></p>
-                <div class="info-meta" id="dataset-meta"></div>
-                <div class="info-tags" id="dataset-tags"></div>
+
+        <!-- Row 1: Pitch / Reverb / Delay mapping -->
+        <div class="bar" id="mapping-bar">
+            <div class="bar-group">
+                <label class="pitch-label">Pitch</label>
+                <div id="pitch-group"></div>
+            </div>
+            <div class="bar-group">
+                <label class="reverb-label">Reverb</label>
+                <div id="reverb-group"></div>
+            </div>
+            <div class="bar-group">
+                <label class="delay-label">Delay</label>
+                <div id="delay-group"></div>
+            </div>
+
+            <div class="separator"></div>
+
+            <div class="bar-group">
+                <label>Scale</label>
+                <div id="scale-group"></div>
+            </div>
+            <div class="bar-group">
+                <label>Instrument</label>
+                <div id="source-group"></div>
             </div>
         </div>
-        <div id="playback-bar">
+
+        <!-- Row 2: Filters (shown only when dataset has filterable_fields) -->
+        <div class="bar" id="filter-bar">
+            <!-- Filter dropdowns injected dynamically -->
+        </div>
+
+        <!-- Canvas fills remaining space -->
+        <div id="canvas-wrapper">
+            <!-- p5 canvas injected here -->
+        </div>
+
+        <!-- Row 3: Playback / Save -->
+        <div class="bar" id="playback-bar">
             <div id="play-stop-group" class="bar-group">
                 <!-- Play / Stop injected by p5 -->
             </div>
 
             <div class="bar-group">
-                <label>Note Length:</label>
+                <label>Note Length</label>
                 <div id="note-length-container"></div>
             </div>
 
             <div class="bar-group">
-                <label>Skip:</label>
+                <label>Skip</label>
                 <input type="number" id="offset-input" value="0" min="0" style="width: 60px;">
             </div>
 
@@ -346,14 +383,14 @@
                 <span id="save-status"></span>
             </div>
         </div>
-        <!-- Canvas injected by p5 -->
     </div>
 
     <script>
         let csvData = [];
+        let filteredCsvData = [];
         let headers = [];
-        let datasetManifest = []; // loaded from datasets.json
-        let activeDatasetConfig = null; // metadata for current dataset
+        let datasetManifest = [];
+        let activeDatasetConfig = null;
 
         // UI Elements
         let pitchSelect, reverbSelect, delaySelect;
@@ -369,7 +406,7 @@
         const scales = {
             "C Major Bright": ['C2', 'D2', 'E2', 'F2', 'G2', 'A2', 'B2', 'C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3', 'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'G5'],
             "A Minor Deep": ['A1', 'B1', 'C2', 'D2', 'E2', 'F2', 'G2', 'A2', 'B2', 'C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3', 'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'E5'],
-            "Arabic Hijaz (Exotic)": ['D2', 'Eb2', 'F#2', 'G2', 'A2', 'Bb2', 'C3', 'D3', 'Eb3', 'F#3', 'G3', 'A3', 'Bb3', 'C4', 'D4', 'Eb4', 'F#4', 'G4', 'A4', 'Bb4', 'C5', 'D5'],
+            "Arabic Hijaz": ['D2', 'Eb2', 'F#2', 'G2', 'A2', 'Bb2', 'C3', 'D3', 'Eb3', 'F#3', 'G3', 'A3', 'Bb3', 'C4', 'D4', 'Eb4', 'F#4', 'G4', 'A4', 'Bb4', 'C5', 'D5'],
             "Pentatonic Zen": ['C2', 'D2', 'E2', 'G2', 'A2', 'C3', 'D3', 'E3', 'G3', 'A3', 'C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5', 'E5', 'G5', 'A5', 'C6'],
             "Chromatic (Chaos)": ['C2', 'C#2', 'D2', 'D#2', 'E2', 'F2', 'F#2', 'G2', 'G#2', 'A2', 'A#2', 'B2', 'C3', 'C#3', 'D3', 'D#3', 'E3', 'F3', 'F#3', 'G3', 'G#3', 'A3', 'A#3', 'B3', 'C4'],
             "Cyberpunk (Phrygian)": ['E2', 'F2', 'G2', 'A2', 'B2', 'C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3', 'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5']
@@ -377,7 +414,6 @@
 
         // ── Dataset loading ──────────────────────────────────────
 
-        /** Load the manifest and populate the dataset dropdown */
         async function loadDatasetManifest() {
             try {
                 const res = await fetch('datasets/datasets.json');
@@ -394,7 +430,6 @@
             }
         }
 
-        /** Called when the user picks a dataset from the dropdown */
         async function handleDatasetChange() {
             const id = document.getElementById('dataset-select').value;
             if (!id) return;
@@ -402,9 +437,13 @@
             if (!ds) return;
             activeDatasetConfig = ds;
 
-            // Show info card
-            const infoEl = document.getElementById('dataset-info');
-            document.getElementById('dataset-img').src = ds.image;
+            // Show sidebar image
+            const img = document.getElementById('dataset-img');
+            img.src = ds.image;
+            img.classList.add('visible');
+
+            // Show sidebar text info
+            const textEl = document.getElementById('dataset-text');
             document.getElementById('dataset-title').textContent = ds.name;
             document.getElementById('dataset-desc').textContent = ds.description;
             document.getElementById('dataset-meta').textContent =
@@ -417,7 +456,7 @@
                 span.textContent = t;
                 tagsEl.appendChild(span);
             });
-            infoEl.classList.add('visible');
+            textEl.classList.add('visible');
 
             // Fetch and parse CSV
             try {
@@ -430,8 +469,6 @@
                     complete: function (results) {
                         csvData = results.data;
                         headers = results.meta.fields;
-                        // Coerce any remaining string-encoded numbers
-                        // (handles quoted numerics that dynamicTyping misses)
                         csvData.forEach(row => {
                             headers.forEach(h => {
                                 const v = row[h];
@@ -442,6 +479,8 @@
                             });
                         });
                         populateDropdowns();
+                        filteredCsvData = csvData.slice();
+                        buildFilterBar();
                         generateSequence();
                     }
                 });
@@ -454,10 +493,11 @@
         // ── p5 setup ─────────────────────────────────────────────
 
         function setup() {
-            let canvas = createCanvas(800, 400);
-            canvas.parent('canvas-container');
+            // Start with a small canvas; fitCanvas will resize it
+            let canvas = createCanvas(100, 100);
+            canvas.parent('canvas-wrapper');
+            fitCanvas();
 
-            // Load dataset manifest, wire change handler, auto-load first
             loadDatasetManifest().then(() => {
                 if (datasetManifest.length > 0) {
                     const sel = document.getElementById('dataset-select');
@@ -483,9 +523,7 @@
 
             sourceSelect = createSelect().parent('source-group');
             sourceSelect.option('Synthesizer');
-            // Add all instruments from ASTAudio
             ASTAudio.available.forEach(name => {
-                // Capitalize first letter for UI
                 let label = name.charAt(0).toUpperCase() + name.slice(1).replace('-', ' ');
                 sourceSelect.option(label, name);
             });
@@ -498,28 +536,37 @@
             stopBtn = createButton('Stop').parent('play-stop-group');
             stopBtn.mousePressed(() => Tone.Transport.stop());
 
-            // Initialize instrument
             activeInstrument = ASTAudio.synth;
 
-            // ── Auto-regenerate visualizer on any form change ────
-            // Debounce helper: regenerates visualization (not audio)
-            // so the user sees instant feedback while tweaking values.
+            // Auto-regenerate visualizer on any form change
             let regenTimer = null;
             function scheduleRegen() {
                 clearTimeout(regenTimer);
                 regenTimer = setTimeout(() => { generateSequence(); }, 80);
             }
 
-            // Wire p5 selects
             pitchSelect.changed(scheduleRegen);
             reverbSelect.changed(scheduleRegen);
             delaySelect.changed(scheduleRegen);
             scaleSelect.changed(scheduleRegen);
             noteSelect.changed(scheduleRegen);
 
-            // Offset input: 'input' event fires on every keystroke/spin
             document.getElementById('offset-input')
                 .addEventListener('input', scheduleRegen);
+        }
+
+        /** Resize the p5 canvas to exactly fill #canvas-wrapper */
+        function fitCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            const w = wrapper.clientWidth;
+            const h = wrapper.clientHeight;
+            if (w > 0 && h > 0 && (w !== width || h !== height)) {
+                resizeCanvas(w, h);
+            }
+        }
+
+        function windowResized() {
+            fitCanvas();
         }
 
         function handleSourceChange() {
@@ -529,7 +576,6 @@
                 generateBtn.removeAttribute('disabled');
                 generateBtn.html('Play');
             } else {
-                // It's a sampler instrument from ASTAudio
                 let label = sourceSelect.elt.options[sourceSelect.elt.selectedIndex].text;
                 generateBtn.attribute('disabled', '');
                 generateBtn.html(`Loading ${label}...`);
@@ -550,8 +596,8 @@
             reverbSelect.elt.innerHTML = '';
             delaySelect.elt.innerHTML = '';
 
-            const allowedFields = (activeDatasetConfig && activeDatasetConfig.sonifiable_fields) 
-                ? activeDatasetConfig.sonifiable_fields 
+            const allowedFields = (activeDatasetConfig && activeDatasetConfig.sonifiable_fields)
+                ? activeDatasetConfig.sonifiable_fields
                 : headers;
 
             allowedFields.forEach(h => {
@@ -582,14 +628,14 @@
         }
 
         function generateSequence() {
-            if (!csvData.length) return false;
+            if (!filteredCsvData.length) return false;
 
             let pCol = pitchSelect.value();
             let rCol = reverbSelect.value();
             let dCol = delaySelect.value();
 
             let offset = parseInt(document.getElementById('offset-input').value) || 0;
-            let slicedData = csvData.slice(offset);
+            let slicedData = filteredCsvData.slice(offset);
 
             if (slicedData.length === 0) {
                 alert("Offset is beyond CSV length.");
@@ -604,7 +650,7 @@
             let rNorm = normalizeArr(rRaw);
             let dNorm = normalizeArr(dRaw);
 
-            let bars = 2; // fixed at 2 bars
+            let bars = 2;
             let noteLenStr = noteSelect.value();
             let notesPerBar = parseInt(noteLenStr);
             let maxNotes = bars * notesPerBar;
@@ -648,7 +694,10 @@
         }
 
         function draw() {
-            background(15, 23, 42); // Match var(--bg-color)
+            // Continuously check canvas size matches wrapper
+            fitCanvas();
+
+            background(15, 23, 42);
 
             if (generatedSequence.length > 0) {
                 let seqLen = generatedSequence.length;
@@ -675,7 +724,6 @@
                 for (let i = 0; i < seqLen; i++) {
                     let item = generatedSequence[i];
                     let pitchIndex = currentScale.indexOf(item.note);
-                    // Higher pitches at top
                     let row = (numPitches - 1) - pitchIndex;
                     let x = marginX + i * w;
                     let y = marginY + row * rowH;
@@ -688,10 +736,8 @@
                     let g = baseG + item.delay * 185;
                     let b = baseB + (pitchIndex / numPitches) * 60;
 
-                    // Hover check
                     if (mouseX >= x && mouseX <= x + boxW && mouseY >= y && mouseY <= y + boxH) {
                         hoveredNote = item;
-                        // Brighten and add active glow/border
                         fill(r + 35, g + 35, b + 50, 255);
                         stroke(255, 255, 255, 200);
                         strokeWeight(1.5);
@@ -702,14 +748,13 @@
                     rect(x, y, boxW, boxH, 2);
                 }
 
-                // Change cursor to pointer/hand if hovering over a note box
                 if (hoveredNote) {
                     cursor(HAND);
                 } else {
                     cursor(ARROW);
                 }
 
-                // Draw Playhead (Red Vertical Line)
+                // Playhead
                 if (Tone.Transport.state === 'started') {
                     let noteLenSecs = Tone.Time(noteSelect.value()).toSeconds();
                     let totalTime = seqLen * noteLenSecs;
@@ -718,43 +763,34 @@
                     if (currentTime <= totalTime) {
                         let playheadX = map(currentTime, 0, totalTime, marginX, marginX + plotW);
 
-                        // Glow effect
                         stroke(255, 59, 48, 40);
                         strokeWeight(12);
                         line(playheadX, marginY - 5, playheadX, marginY + plotH + 5);
 
-                        // Main Line
-                        stroke(255, 59, 48); // System Red
+                        stroke(255, 59, 48);
                         strokeWeight(3);
                         line(playheadX, marginY - 10, playheadX, marginY + plotH + 10);
                     }
                 }
 
-                // Draw Tooltip (overlayed at the very end of draw)
+                // Tooltip
                 if (hoveredNote && hoveredNote.rawRow) {
                     let pCol = pitchSelect.value();
                     let rCol = reverbSelect.value();
                     let dCol = delaySelect.value();
 
-                    // Retrieve raw values
                     let pVal = hoveredNote.rawRow[pCol];
                     let rVal = rCol !== 'None' ? hoveredNote.rawRow[rCol] : null;
                     let dVal = dCol !== 'None' ? hoveredNote.rawRow[dCol] : null;
 
-                    // Build tooltip lines
                     let lines = [
                         `Row #${hoveredNote.index + 1}`,
                         `Note: ${hoveredNote.note}`,
                         `${pCol}: ${pVal !== undefined ? pVal : 'N/A'}`
                     ];
-                    if (rVal !== null) {
-                        lines.push(`${rCol} (Reverb): ${rVal}`);
-                    }
-                    if (dVal !== null) {
-                        lines.push(`${dCol} (Delay): ${dVal}`);
-                    }
+                    if (rVal !== null) lines.push(`${rCol} (Reverb): ${rVal}`);
+                    if (dVal !== null) lines.push(`${dCol} (Delay): ${dVal}`);
 
-                    // Append tooltip-only metadata fields from dataset manifest
                     if (activeDatasetConfig && activeDatasetConfig.tooltip_fields) {
                         activeDatasetConfig.tooltip_fields.forEach(f => {
                             let val = hoveredNote.rawRow[f];
@@ -764,12 +800,10 @@
                         });
                     }
 
-                    // Format nicely in a premium card
                     let pad = 12;
                     let lineH = 18;
 
-                    // Dynamic card width calculation to prevent text clipping
-                    let maxW = 180; // Minimum width
+                    let maxW = 180;
                     lines.forEach((lineText, idx) => {
                         let textSz = idx === 0 ? 11 : (idx === 1 ? 13 : 12);
                         textSize(textSz);
@@ -779,41 +813,45 @@
                     let cardW = maxW + pad * 2;
                     let cardH = pad * 2 + lines.length * lineH;
 
-                    // Keep tooltip within canvas boundaries
                     let tx = mouseX + 15;
                     let ty = mouseY + 15;
                     if (tx + cardW > width) tx = mouseX - cardW - 15;
                     if (ty + cardH > height) ty = mouseY - cardH - 15;
 
-                    // Draw floating card background with subtle glowing cyan outline
                     fill(15, 23, 42, 245);
                     stroke(56, 189, 248, 120);
                     strokeWeight(1.5);
                     rect(tx, ty, cardW, cardH, 8);
 
-                    // Draw text
                     noStroke();
                     textAlign(LEFT, TOP);
                     for (let l = 0; l < lines.length; l++) {
                         if (l === 0) {
-                            fill(148, 163, 184); // Muted gray
+                            fill(148, 163, 184);
                             textSize(11);
                             textStyle(NORMAL);
                         } else if (l === 1) {
-                            fill(56, 189, 248);  // Cyan Accent for note
+                            fill(56, 189, 248);
                             textSize(13);
                             textStyle(BOLD);
                         } else {
-                            fill(241, 245, 249); // White for column values
+                            fill(241, 245, 249);
                             textSize(12);
                             textStyle(NORMAL);
                         }
                         text(lines[l], tx + pad, ty + pad + l * lineH);
                     }
-                    textStyle(NORMAL); // Reset text style for subsequent drawing frames
+                    textStyle(NORMAL);
                 }
+            } else if (csvData.length > 0 && filteredCsvData.length === 0) {
+                fill(148, 163, 184);
+                noStroke();
+                textSize(16);
+                textAlign(CENTER, CENTER);
+                text("No data matches the current filters.", width / 2, height / 2);
+                textAlign(LEFT, BASELINE);
             } else {
-                fill(148, 163, 184); // Match var(--text-color) secondary
+                fill(148, 163, 184);
                 noStroke();
                 textSize(16);
                 textAlign(CENTER, CENTER);
@@ -822,7 +860,77 @@
             }
         }
 
+        // ── Filter bar ───────────────────────────────────────────
 
+        function buildFilterBar() {
+            const bar = document.getElementById('filter-bar');
+            bar.innerHTML = '';
+            bar.classList.remove('visible');
+
+            if (!activeDatasetConfig || !activeDatasetConfig.filterable_fields ||
+                activeDatasetConfig.filterable_fields.length === 0) {
+                return;
+            }
+
+            activeDatasetConfig.filterable_fields.forEach(field => {
+                if (!headers.includes(field)) return;
+
+                const unique = [...new Set(
+                    csvData.map(row => row[field])
+                           .filter(v => v !== undefined && v !== null && v !== '')
+                )];
+                unique.sort((a, b) => String(a).localeCompare(String(b)));
+
+                const group = document.createElement('div');
+                group.className = 'bar-group';
+
+                const label = document.createElement('label');
+                label.textContent = field + ':';
+                group.appendChild(label);
+
+                const select = document.createElement('select');
+                select.dataset.filterField = field;
+
+                const allOpt = document.createElement('option');
+                allOpt.value = '__all__';
+                allOpt.textContent = 'All';
+                select.appendChild(allOpt);
+
+                unique.forEach(val => {
+                    const opt = document.createElement('option');
+                    opt.value = val;
+                    opt.textContent = val;
+                    select.appendChild(opt);
+                });
+
+                select.addEventListener('change', () => {
+                    applyFilters();
+                    generateSequence();
+                });
+
+                group.appendChild(select);
+                bar.appendChild(group);
+            });
+
+            bar.classList.add('visible');
+        }
+
+        function applyFilters() {
+            const bar = document.getElementById('filter-bar');
+            const selects = bar.querySelectorAll('select[data-filter-field]');
+
+            filteredCsvData = csvData.slice();
+
+            selects.forEach(sel => {
+                const field = sel.dataset.filterField;
+                const value = sel.value;
+                if (value !== '__all__') {
+                    filteredCsvData = filteredCsvData.filter(row => String(row[field]) === value);
+                }
+            });
+        }
+
+        // ── Save to library ──────────────────────────────────────
 
         function saveToLibrary() {
             if (!generatedSequence || generatedSequence.length === 0) {
