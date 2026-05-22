@@ -63,5 +63,18 @@
     "sonifiable_fields": ["Hours_Studied","Attendance","Sleep_Hours","Previous_Scores","Tutoring_Sessions","Exam_Score"],
     "tooltip_fields": ["School_Type", "Gender"],
     "filterable_fields": ["Attendance","Motivation_Level","Internet_Access","School_Type","Gender"]
+  },
+  {
+    "id": "used_fiat_500_sales",
+    "name": "Used Fiat 500 Sales",
+    "file": "used_fiat_500.csv",
+    "image": "datasets/used_fiat_500.jpeg",
+    "description": "This dataset contains information about sales of used Fiat 500 vehicles across various markets.",
+    "source": "https://www.kaggle.com/datasets/paolocons/another-fiat-500-dataset-1538-rows",
+    "rows": 1538,
+    "tags": ["italy", "fiat", "car-sales"],
+    "sonifiable_fields": ["age_in_days","km","lat","lon","price"],
+    "tooltip_fields": ["model"],
+    "filterable_fields": ["model", "engine_power", "previous_owners"]
   }
 ]

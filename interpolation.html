@@ -815,6 +815,18 @@
         Tone.Transport.bpm.value = bpm;
         let currentTime = 0;
 
+        // Schedule a single crossfade ramp that spans the entire row
+        const stepDuration = Tone.Time('16n').toSeconds();
+        const sequenceDuration = NUM_STEPS * stepDuration;
+        const totalRowDuration = N * sequenceDuration;
+        if (instA !== instB) {
+            Tone.Transport.schedule(time => {
+                crossfader.fade.cancelScheduledValues(time);
+                crossfader.fade.setValueAtTime(0, time);
+                crossfader.fade.rampTo(1, totalRowDuration, time);
+            }, 0);
+        }
+
         for (let i = 0; i < N; i++) {
             const cellId = `cell-${rowData.id}-${i}`;
             
@@ -837,7 +849,7 @@
                 fe = (interpIdx + 1) / totalInterp;
             }
 
-            const dur = scheduleNoteSequence(rowData.sequences[i], currentTime, instA, instB, fs, fe, i, fxA, fxB);
+            const dur = scheduleNoteSequence(rowData.sequences[i], currentTime, instA, instB, fs, fe, i, fxA, fxB, false);
             currentTime += dur;
         }
 
@@ -870,6 +882,18 @@
             const { instA, instB, fxA, fxB } = await prepareInstruments(rowData.startSeqName, rowData.endSeqName);
             const N = rowData.sequences.length;
 
+            // Schedule a single crossfade ramp for this row spanning its sequences
+            const stepDuration = Tone.Time('16n').toSeconds();
+            const sequenceDuration = NUM_STEPS * stepDuration;
+            const totalRowDuration = N * sequenceDuration;
+            if (instA !== instB) {
+                Tone.Transport.schedule(time => {
+                    crossfader.fade.cancelScheduledValues(time);
+                    crossfader.fade.setValueAtTime(0, time);
+                    crossfader.fade.rampTo(1, totalRowDuration, time);
+                }, currentTime);
+            }
+
             for (let i = 0; i < N; i++) {
                 const cellId = `cell-${rowData.id}-${i}`;
                 
@@ -891,7 +915,7 @@
                     fe = (interpIdx + 1) / totalInterp;
                 }
 
-                const dur = scheduleNoteSequence(rowData.sequences[i], currentTime, instA, instB, fs, fe, i, fxA, fxB);
+                const dur = scheduleNoteSequence(rowData.sequences[i], currentTime, instA, instB, fs, fe, i, fxA, fxB, false);
                 currentTime += dur;
             }
         }
@@ -911,13 +935,13 @@
      * Schedules all notes in a NoteSequence on the Transport.
      * Returns the total duration of the sequence in seconds.
      */
-    function scheduleNoteSequence(noteSeq, startTime, instA, instB, fadeStart, fadeEnd, index, fxA, fxB) {
+    function scheduleNoteSequence(noteSeq, startTime, instA, instB, fadeStart, fadeEnd, index, fxA, fxB, enableCrossfadeSchedule = true) {
         const stepDuration = Tone.Time('16n').toSeconds();
         const sequenceDuration = NUM_STEPS * stepDuration;
         const isSame = (instA === instB);
 
         // Schedule fade ramp only if instruments are different
-        if (!isSame) {
+        if (enableCrossfadeSchedule && !isSame) {
             Tone.Transport.schedule(time => {
                 console.log(`[Audio] Seq ${index} | Crossfade: ${fadeStart.toFixed(2)} -> ${fadeEnd.toFixed(2)}`);
                 crossfader.fade.cancelScheduledValues(time);

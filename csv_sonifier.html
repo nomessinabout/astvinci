@@ -373,8 +373,12 @@
             </div>
 
             <div class="bar-group">
-                <label>Skip</label>
+                <label>Navigate</label>
+                <button onclick="updateOffset(-5)">-5</button>
+                <button onclick="updateOffset(-1)">-1</button>
                 <input type="number" id="offset-input" value="0" min="0" style="width: 60px;">
+                <button onclick="updateOffset(1)">+1</button>
+                <button onclick="updateOffset(5)">+5</button>
             </div>
 
             <div class="save-inline">
@@ -630,6 +634,14 @@
             });
         }
 
+        function updateOffset(delta) {
+            let input = document.getElementById('offset-input');
+            let current = parseInt(input.value) || 0;
+            let newVal = Math.max(0, current + delta);
+            input.value = newVal;
+            generateSequence();
+        }
+
         function generateSequence() {
             if (!filteredCsvData.length) return false;
 
@@ -739,7 +751,7 @@
                     let g = baseG + item.delay * 185;
                     let b = baseB + (pitchIndex / numPitches) * 60;
 
-                    if (mouseX >= x && mouseX <= x + boxW && mouseY >= y && mouseY <= y + boxH) {
+                    if (mouseX >= x && mouseX <= x + boxW && mouseY >= 0 && mouseY <= plotH) {
                         hoveredNote = item;
                         fill(r + 35, g + 35, b + 50, 255);
                         stroke(255, 255, 255, 200);
