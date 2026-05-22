@@ -390,6 +390,16 @@
     const NUM_STEPS = 32;   // 2 bars at 16th-note resolution
     const STEPS_PER_QUARTER = 4;
 
+    /**
+     * Convert a Tone.js note duration string into a number of 16th-note steps.
+     * Supports 4n, 8n, 16n, 3n, 6n and any other valid Tone.js duration.
+     */
+    function getStepsPerNote(noteLength) {
+        const duration = Tone.Time(noteLength).toSeconds();
+        const sixteenth = Tone.Time('16n').toSeconds();
+        return Math.max(1, Math.round(duration / sixteenth));
+    }
+
     /* =========================================================
        STATE
        ========================================================= */
@@ -420,7 +430,7 @@
      */
     function getFxMaps(libSeq) {
         const noteLength = libSeq.noteLength || '16n';
-        const stepsPerNote = noteLength === '4n' ? 4 : noteLength === '8n' ? 2 : 1;
+        const stepsPerNote = getStepsPerNote(noteLength);
         const reverbMap = new Array(NUM_STEPS).fill(0);
         const delayMap = new Array(NUM_STEPS).fill(0);
 
@@ -507,7 +517,7 @@
      */
     function librarySeqToNoteSequence(libSeq) {
         const noteLength = libSeq.noteLength || '16n';
-        const stepsPerNote = noteLength === '4n' ? 4 : noteLength === '8n' ? 2 : 1;
+        const stepsPerNote = getStepsPerNote(noteLength);
 
         const notes = libSeq.sequence.map((item, i) => {
             const midiPitch = Tone.Frequency(item.note).toMidi();

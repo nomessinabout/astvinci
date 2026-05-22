@@ -3,7 +3,7 @@
     "id": "iris_flowers",
     "name": "Iris Flowers",
     "file": "Iris Flowers.csv",
-    "image": "datasets/iris_flowers.png",
+    "image": "datasets/iris_flowers.jpeg",
     "description": "The classic Fisher/Anderson Iris flower dataset. 150 samples across 3 species (Setosa, Versicolor, Virginica) with 4 morphological measurements each.",
     "source": "UCI Machine Learning Repository",
     "rows": 150,
@@ -16,7 +16,7 @@
     "id": "f1_george_russell",
     "name": "Formula 1 Telemetry",
     "file": "F1 George Russel.csv",
-    "image": "datasets/f1_george_russell.png",
+    "image": "datasets/f1_george_russell.jpeg",
     "description": "Live telemetry data from George Russell's car during an F1 session. Includes speed, throttle, RPM, gear, and brake readings at sub-second intervals.",
     "source": "OpenF1 API",
     "rows": 18979,
@@ -29,7 +29,7 @@
     "id": "coastal_data_waves",
     "name": "Wave Measurements",
     "file": "coastal_data_waves.csv",
-    "image": "datasets/coastal_data_waves.png",
+    "image": "datasets/coastal_data_waves.jpeg",
     "description": "This dataset contains Measured/Calculated wave parameters. Measured and derived wave data from data collected by oceanographic wave measuring buoys anchored at Mooloolaba. Coverage period: 30 months.",
     "source": "Queensland Government Data - https://data.qld.gov.au/dataset.",
     "rows": 8760,
@@ -50,5 +50,18 @@
     "sonifiable_fields": ["weekday_screen_hours","weekend_screen_hours","multitasking_frequency","focus_span_minutes","physical_activity_hours_weekly"],
     "tooltip_fields": ["country","age_group","gender","platform"],
     "filterable_fields": ["country","age_group","gender","platform"]
+  },
+  {
+    "id": "student_performance",
+    "name": "Student Performance",
+    "file": "student_performance.csv",
+    "image": "datasets/student_performance.jpeg",
+    "description": "This dataset contains information about student performance across various subjects and demographics.",
+    "source": "https://www.kaggle.com/datasets/itszubi/students-academic-performance-dataset",
+    "rows": 8760,
+    "tags": ["education", "academia", "performance"],
+    "sonifiable_fields": ["Hours_Studied","Attendance","Sleep_Hours","Previous_Scores","Tutoring_Sessions","Exam_Score"],
+    "tooltip_fields": ["School_Type", "Gender"],
+    "filterable_fields": ["Attendance","Motivation_Level","Internet_Access","School_Type","Gender"]
   }
 ]
