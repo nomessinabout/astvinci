@@ -1,4 +1,4 @@
-"Date/Time","Hs","Hmax","Tz","Tp","Peak Direction","SST"
+"Date/Time","Significant Wave Height (m)","Max Height (m)","Interval (s)","Peak Period (s)","Peak Direction (degrees)","Sea Surface Temperature (°C)"
 "01/01/2017 01:00","0.763","1.15","4.52","5.513","49","25.65"
 "01/01/2017 01:30","0.77","1.41","4.582","5.647","75","25.5"
 "01/01/2017 02:00","0.747","1.16","4.515","5.083","91","25.45"

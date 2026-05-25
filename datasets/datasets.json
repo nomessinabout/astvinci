@@ -2,26 +2,26 @@
   {
     "id": "iris_flowers",
     "name": "Iris Flowers",
-    "file": "Iris Flowers.csv",
+    "file": "iris_flowers.csv",
     "image": "datasets/iris_flowers.jpeg",
     "description": "The classic Fisher/Anderson Iris flower dataset. 150 samples across 3 species (Setosa, Versicolor, Virginica) with 4 morphological measurements each.",
     "source": "UCI Machine Learning Repository",
     "rows": 150,
     "tags": ["biology", "classification", "botany"],
-    "sonifiable_fields": ["Sepal Length", "Sepal Width", "Petal Length", "Petal Width"],
-    "tooltip_fields": ["Class"],
-    "filterable_fields": ["Class"]
+    "sonifiable_fields": ["Sepal Length (cm)", "Sepal Width (cm)", "Petal Length (cm)", "Petal Width (cm)"],
+    "tooltip_fields": ["Species"],
+    "filterable_fields": ["Species"]
   },
   {
     "id": "f1_george_russell",
     "name": "Formula 1 Telemetry",
-    "file": "F1 George Russel.csv",
+    "file": "f1_george_russell.csv",
     "image": "datasets/f1_george_russell.jpeg",
     "description": "Live telemetry data from George Russell's car during an F1 session. Includes speed, throttle, RPM, gear, and brake readings at sub-second intervals.",
     "source": "OpenF1 API",
     "rows": 18979,
     "tags": ["motorsport", "telemetry", "time-series"],
-    "sonifiable_fields": ["Speed", "Throttle", "ROM", "Gear Number", "Brake"],
+    "sonifiable_fields": ["Speed (km/h)", "Throttle (%)", "RPM", "Gear Number", "Brake (on/off)"],
     "tooltip_fields": ["Driver Number", "Date"],
     "filterable_fields": []
   },
@@ -34,7 +34,7 @@
     "source": "Queensland Government Data - https://data.qld.gov.au/dataset.",
     "rows": 8760,
     "tags": ["oceanography", "time-series", "environmental"],
-    "sonifiable_fields": ["Hs","Hmax","Tz","Tp","Peak Direction","SST"],
+    "sonifiable_fields": ["Significant Wave Height (m)","Max Height (m)","Interval (s)","Peak Period (s)","Peak Direction (degrees)","Sea Surface Temperature (°C)"],
     "tooltip_fields": ["Date/Time"],
     "filterable_fields": []
   },
@@ -47,9 +47,9 @@
     "source": "https://www.kaggle.com/datasets/abdulmaliklodhra/social-media-addiction-and-mental-health-dataset",
     "rows": 8760,
     "tags": ["social-media", "mental-health", "longitudinal"],
-    "sonifiable_fields": ["weekday_screen_hours","weekend_screen_hours","multitasking_frequency","focus_span_minutes","physical_activity_hours_weekly"],
-    "tooltip_fields": ["country","age_group","gender","platform"],
-    "filterable_fields": ["country","age_group","gender","platform"]
+    "sonifiable_fields": ["Screen Hours (Weekday)","Screen Hours (Weekend)","Multitasking Frequency (%)","Focus Span (Minutes)","Physical Activity (Hours/Weekly)"],
+    "tooltip_fields": ["Country","Age Group","Gender","Platform"],
+    "filterable_fields": ["Country","Age Group","Gender","Platform"]
   },
   {
     "id": "student_performance",
@@ -60,9 +60,9 @@
     "source": "https://www.kaggle.com/datasets/itszubi/students-academic-performance-dataset",
     "rows": 8760,
     "tags": ["education", "academia", "performance"],
-    "sonifiable_fields": ["Hours_Studied","Attendance","Sleep_Hours","Previous_Scores","Tutoring_Sessions","Exam_Score"],
-    "tooltip_fields": ["School_Type", "Gender"],
-    "filterable_fields": ["Attendance","Motivation_Level","Internet_Access","School_Type","Gender"]
+    "sonifiable_fields": ["Hours Studied","Attendance","Sleep Hours","Previous Scores","Tutoring Sessions","Exam Score"],
+    "tooltip_fields": ["School Type", "Gender"],
+    "filterable_fields": ["Attendance","Motivation Level","Internet Access","School Type","Gender"]
   },
   {
     "id": "used_fiat_500_sales",
@@ -73,8 +73,8 @@
     "source": "https://www.kaggle.com/datasets/paolocons/another-fiat-500-dataset-1538-rows",
     "rows": 1538,
     "tags": ["italy", "fiat", "car-sales"],
-    "sonifiable_fields": ["age_in_days","km","lat","lon","price"],
-    "tooltip_fields": ["model"],
-    "filterable_fields": ["model", "engine_power", "previous_owners"]
+    "sonifiable_fields": ["Age (days)","Mileage (km)","Lat (Seller)","Lon (Seller)","Price (€)"],
+    "tooltip_fields": ["Model"],
+    "filterable_fields": ["Model", "Engine Power", "Previous Owners"]
   }
 ]

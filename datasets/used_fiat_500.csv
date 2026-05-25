@@ -1,4 +1,4 @@
-model,engine_power,age_in_days,km,previous_owners,lat,lon,price
+Model,Engine Power,Age (days),Mileage (km),Previous Owners,Lat (Seller),Lon (Seller),Price (€)
 lounge,51,882,25000,1,44.90724182128906,8.611559867858887,8900
 pop,51,1186,32500,1,45.666358947753906,12.241889953613281,8800
 sport,74,4658,142228,1,45.503299713134766,11.417840003967285,4200
