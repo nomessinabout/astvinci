@@ -437,6 +437,7 @@
 
         async function handleDatasetChange() {
             const id = document.getElementById('dataset-select').value;
+            logInteraction('dataset-change', id);
             
             if (!id) return;
             const ds = datasetManifest.find(d => d.id === id);
@@ -543,9 +544,18 @@
             generateBtn.mousePressed(generateAndPlay);
 
             stopBtn = createButton('Stop').parent('play-stop-group');
-            stopBtn.mousePressed(() => Tone.Transport.stop());
+            // log interaction for stop button
+            stopBtn.mousePressed(() => {
+                logInteraction('playback-stop', 'pressed-stop');
+                Tone.Transport.stop();
+            });
 
             activeInstrument = ASTAudio.synth;
+
+            // Warm up the non-default instruments in the background so the
+            // first selection feels instant without blocking page startup.
+            const silentPreloadTargets = ['bass-electric', 'guitar-acoustic', 'trumpet', 'violin'];
+            void Promise.allSettled(silentPreloadTargets.map(name => ASTAudio.getInstrument(name)));
 
             // Auto-regenerate visualizer on any form change
             let regenTimer = null;
@@ -554,14 +564,32 @@
                 regenTimer = setTimeout(() => { generateSequence(); }, 80);
             }
 
-            pitchSelect.changed(scheduleRegen);
-            reverbSelect.changed(scheduleRegen);
-            delaySelect.changed(scheduleRegen);
-            scaleSelect.changed(scheduleRegen);
-            noteSelect.changed(scheduleRegen);
+            pitchSelect.changed(() => {
+                logInteraction('pitch-change', pitchSelect.value());
+                scheduleRegen();
+            });
+            reverbSelect.changed(() => {
+                logInteraction('reverb-change', reverbSelect.value());
+                scheduleRegen();
+            });
+            delaySelect.changed(() => {
+                logInteraction('delay-change', delaySelect.value());
+                scheduleRegen();
+            });
+            scaleSelect.changed(() => {
+                logInteraction('scale-change', scaleSelect.value());
+                scheduleRegen();
+            });
+            noteSelect.changed(() => {
+                logInteraction('note-length-change', noteSelect.value());
+                scheduleRegen();
+            });
 
             document.getElementById('offset-input')
-                .addEventListener('input', scheduleRegen);
+                .addEventListener('input', () => {
+                    logInteraction('offset-change-field', parseInt(document.getElementById('offset-input').value) || 0);
+                    scheduleRegen();
+                });
         }
 
         /** Resize the p5 canvas to exactly fill #canvas-wrapper */
@@ -582,6 +610,7 @@
             let val = sourceSelect.value();
             if (val === 'Synthesizer') {
                 activeInstrument = ASTAudio.synth;
+                logInteraction("instrument-change", 'Synthesizer');
                 generateBtn.removeAttribute('disabled');
                 generateBtn.html('Play');
             } else {
@@ -642,6 +671,7 @@
             let current = parseInt(input.value) || 0;
             let newVal = Math.max(0, current + delta);
             input.value = newVal;
+            logInteraction('offset-change-button', newVal);
             generateSequence();
         }
 
@@ -694,6 +724,7 @@
 
         async function generateAndPlay() {
             await Tone.start();
+            logInteraction('playback-start', 'pressed-play');
             Tone.Transport.stop();
             Tone.Transport.position = 0;
             if (!generateSequence()) return;
@@ -958,6 +989,7 @@
             const nameInput = document.getElementById('save-name');
             const name = nameInput.value.trim() || `Sequence ${new Date().toLocaleString()}`;
             const status = document.getElementById('save-status');
+            logInteraction('save-sequence', name);
 
             const sequenceData = {
                 id: Date.now(),
@@ -966,7 +998,13 @@
                 sequence: generatedSequence,
                 scale: scaleSelect.value(),
                 noteLength: noteSelect.value(),
-                instrument: sourceSelect.value()
+                instrument: sourceSelect.value(),
+                dataset: activeDatasetConfig ? activeDatasetConfig.name : 'N/A',
+                mapping: {
+                    pitch: pitchSelect.value(),
+                    reverb: reverbSelect.value(),
+                    delay: delaySelect.value()
+                },
             };
 
             try {

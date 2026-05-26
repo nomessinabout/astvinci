@@ -11,7 +11,7 @@ function getUserId() {
 function logInteraction(elementName, actionType) {
     const userId = getUserId();
     // Include the userId in the URL parameters
-    const data = encodeURIComponent(`${userId}|${elementName}|${actionType}`);
+    const data = encodeURIComponent(`${userId}-${elementName}-${actionType}`);
     
     // Fire the request
     fetch(`/log?data=${data}`);
