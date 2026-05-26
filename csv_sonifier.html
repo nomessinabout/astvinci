@@ -438,6 +438,8 @@
         async function handleDatasetChange() {
             const id = document.getElementById('dataset-select').value;
             logInteraction('dataset-change', id);
+            // set the offset back to 0 on dataset change
+            document.getElementById('offset-input').value = 0;
             
             if (!id) return;
             const ds = datasetManifest.find(d => d.id === id);
@@ -955,6 +957,7 @@
                 select.addEventListener('change', () => {
                     applyFilters();
                     generateSequence();
+                    logInteraction('filter-change', `${field}=${select.value}`);
                 });
 
                 group.appendChild(select);
