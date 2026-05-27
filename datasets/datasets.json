@@ -76,5 +76,18 @@
     "sonifiable_fields": ["Age (days)","Mileage (km)","Lat (Seller)","Lon (Seller)","Price (€)"],
     "tooltip_fields": ["Model"],
     "filterable_fields": ["Model", "Engine Power", "Previous Owners"]
+  },
+  {
+    "id": "dati_piccinni",
+    "name": "Dati Piccinni",
+    "file": "dati_piccinni.csv",
+    "image": "datasets/dati_piccinni.png",
+    "description": "This dataset is the mystery dataset sent by a participant of the workshop, Mr. Piccinni.",
+    "source": "Mysterious Mr. Piccinni",
+    "rows": 3982,
+    "tags": ["mysterious", "dataset", "whoknows"],
+    "sonifiable_fields": ["A","B","C","D","E","F","G","H","I"],
+    "tooltip_fields": ["SEQ"],
+    "filterable_fields": ["Family Member", "Date"]
   }
 ]
