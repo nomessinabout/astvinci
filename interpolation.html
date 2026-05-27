@@ -865,24 +865,58 @@
     }
 
     /**
-     * Play all rows top to bottom.
+     * Play all rows top to bottom, one row at a time.
+     * Each row is played in isolation so that instrument routing and
+     * crossfader state are set up correctly per-row without conflicts.
      */
     async function playAllRows() {
         await Tone.start();
         stopPlayback();
         state.playing = true;
 
-        const bpm = parseInt(document.getElementById('bpm-slider').value);
-        Tone.Transport.bpm.value = bpm;
-        let currentTime = 0;
+        // Collect rows that actually have sequences to play
+        const rowsToPlay = state.rows.filter(r => r.sequences.length > 0);
+        if (rowsToPlay.length === 0) { state.playing = false; return; }
 
-        for (const rowData of state.rows) {
-            if (rowData.sequences.length === 0) continue;
+        // Play rows sequentially: each row finishes before the next starts
+        for (let r = 0; r < rowsToPlay.length; r++) {
+            if (!state.playing) break; // user pressed stop
 
+            const rowData = rowsToPlay[r];
+
+            // Play this row (reuses single-row logic which handles
+            // instrument routing and crossfader correctly)
+            await playRowAsync(rowData.id);
+
+            if (!state.playing) break;
+        }
+
+        state.playing = false;
+        clearHighlight();
+    }
+
+    /**
+     * Plays a single row and returns a Promise that resolves when
+     * the row finishes. Used by playAllRows for sequential chaining.
+     */
+    function playRowAsync(rowId) {
+        return new Promise(async (resolve) => {
+            const rowData = state.rows.find(r => r.id === rowId);
+            if (!rowData || rowData.sequences.length === 0) { resolve(); return; }
+
+            await Tone.start();
+            Tone.Transport.stop();
+            Tone.Transport.cancel();
+            clearHighlight();
+
+            const bpm = parseInt(document.getElementById('bpm-slider').value);
             const { instA, instB, fxA, fxB } = await prepareInstruments(rowData.startSeqName, rowData.endSeqName);
             const N = rowData.sequences.length;
 
-            // Schedule a single crossfade ramp for this row spanning its sequences
+            Tone.Transport.bpm.value = bpm;
+            let currentTime = 0;
+
+            // Schedule crossfade ramp for the whole row
             const stepDuration = Tone.Time('16n').toSeconds();
             const sequenceDuration = NUM_STEPS * stepDuration;
             const totalRowDuration = N * sequenceDuration;
@@ -891,12 +925,12 @@
                     crossfader.fade.cancelScheduledValues(time);
                     crossfader.fade.setValueAtTime(0, time);
                     crossfader.fade.rampTo(1, totalRowDuration, time);
-                }, currentTime);
+                }, 0);
             }
 
             for (let i = 0; i < N; i++) {
                 const cellId = `cell-${rowData.id}-${i}`;
-                
+
                 Tone.Transport.schedule(time => {
                     Tone.Draw.schedule(() => highlightCell(cellId), time);
                 }, currentTime);
@@ -918,17 +952,17 @@
                 const dur = scheduleNoteSequence(rowData.sequences[i], currentTime, instA, instB, fs, fe, i, fxA, fxB, false);
                 currentTime += dur;
             }
-        }
 
-        Tone.Transport.schedule(time => {
-            Tone.Draw.schedule(() => {
-                clearHighlight();
-                state.playing = false;
-            }, time);
-            stopPlayback();
-        }, currentTime);
+            // When this row finishes, resolve the promise
+            Tone.Transport.schedule(time => {
+                Tone.Draw.schedule(() => clearHighlight(), time);
+                Tone.Transport.stop();
+                Tone.Transport.cancel();
+                resolve();
+            }, currentTime);
 
-        Tone.Transport.start();
+            Tone.Transport.start();
+        });
     }
 
     /**
