@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ASTvinci - Sequence Library</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script src="https://unpkg.com/@tonejs/midi"></script>
     <script src="audio.js"></script>
     <style>
         :root {
@@ -143,6 +144,11 @@
             justify-content: center;
         }
 
+        .midi-btn {
+            background: linear-gradient(135deg, #818cf8, #6366f1);
+            color: white;
+        }
+
         button:hover {
             opacity: 0.9;
         }
@@ -215,6 +221,7 @@
                     <div class="controls">
                         <button class="play-btn" onclick="playSequence(${index})">Play</button>
                         <button class="stop-btn" onclick="stopPlayback()">Stop</button>
+                        <button class="midi-btn" onclick="downloadMidi(${index})">MIDI</button>
                         <button class="delete-btn" onclick="deleteSequence(${index})">×</button>
                     </div>
                 </div>
@@ -273,6 +280,51 @@
             sequences.splice(index, 1);
             localStorage.setItem('astvinci_sequences', JSON.stringify(sequences));
             renderLibrary();
+        }
+
+        /**
+         * Download the sequence as a .mid file.
+         * Uses absolute time in seconds (not Tone.js notation) so the
+         * resulting MIDI file is compatible with VS Code and other editors.
+         */
+        function downloadMidi(index) {
+            const seqData = sequences[index];
+            const noteLen = seqData.noteLength || '16n';
+
+            // Convert Tone.js duration to seconds at 120 BPM (default)
+            const bpm = 120;
+            const stepDurationSec = Tone.Time(noteLen).toSeconds();
+
+            // Build MIDI using @tonejs/midi
+            const midi = new Midi();
+            midi.header.setTempo(bpm);
+            midi.header.name = seqData.name;
+
+            const track = midi.addTrack();
+            track.name = seqData.name;
+
+            seqData.sequence.forEach((item, i) => {
+                const midiNote = Tone.Frequency(item.note).toMidi();
+                track.addNote({
+                    midi: midiNote,
+                    time: i * stepDurationSec,           // absolute time in seconds
+                    duration: stepDurationSec * 0.9,     // slightly shorter to avoid legato overlap
+                    velocity: 0.8
+                });
+            });
+
+            // Convert to binary and trigger download
+            const midiArray = midi.toArray();
+            const blob = new Blob([midiArray], { type: 'audio/midi' });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${seqData.name.replace(/[^a-zA-Z0-9_-]/g, '_')}.mid`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
         }
 
         init();
