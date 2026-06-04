@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASTvinci - Pose Detection</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --border: #334155;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            background-image:
+                radial-gradient(at 0% 0%, hsla(253, 16%, 7%, 1) 0, transparent 50%),
+                radial-gradient(at 50% 0%, hsla(225, 39%, 30%, 1) 0, transparent 50%),
+                radial-gradient(at 100% 0%, hsla(339, 49%, 30%, 1) 0, transparent 50%);
+            background-attachment: fixed;
+        }
+
+        header {
+            padding: 20px 40px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(15, 23, 42, 0.4);
+            backdrop-filter: blur(12px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            background: linear-gradient(to right, var(--accent), #818cf8);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: color 0.2s;
+        }
+
+        a:hover {
+            color: #818cf8;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border: 1px solid var(--border);
+            background: rgba(30, 41, 59, 0.5);
+        }
+
+        .status-badge.ready {
+            color: var(--success);
+            border-color: rgba(34, 197, 94, 0.3);
+            background: rgba(34, 197, 94, 0.1);
+        }
+
+        .status-badge.loading {
+            color: var(--warning);
+            border-color: rgba(245, 158, 11, 0.3);
+            background: rgba(245, 158, 11, 0.1);
+        }
+
+        .status-badge.error {
+            color: var(--danger);
+            border-color: rgba(239, 68, 68, 0.3);
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        main {
+            padding: 30px 40px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 1024px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            header {
+                padding: 15px 20px;
+                flex-direction: column;
+                gap: 10px;
+            }
+            main {
+                padding: 20px;
+            }
+        }
+
+        article, section {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            backdrop-filter: blur(16px);
+        }
+
+        h2 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            padding-left: 10px;
+            border-left: 3px solid var(--accent);
+        }
+
+        figure {
+            margin: 0;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: #090d16;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .video-container video,
+        .video-container canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            transform: scaleX(-1);
+        }
+
+        .video-container canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+
+        #sketch-container canvas {
+            display: block;
+        }
+
+        .placeholder {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15, 23, 42, 0.9);
+            z-index: 10;
+            text-align: center;
+            gap: 15px;
+        }
+
+        .placeholder svg {
+            width: 64px;
+            height: 64px;
+            stroke: var(--accent);
+            opacity: 0.7;
+        }
+
+        .placeholder p {
+            color: var(--muted);
+            max-width: 300px;
+            font-size: 0.9rem;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), #818cf8);
+            color: white;
+            box-shadow: 0 4px 15px rgba(56, 189, 248, 0.25);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(56, 189, 248, 0.4);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger), #dc2626);
+            color: white;
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.25);
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
+        }
+
+        #sketch-container {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+        }
+
+        #sketch-container canvas {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .info-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+        }
+
+        .info-section {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .info-section h3 {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-left: 3px solid var(--accent);
+            padding-left: 10px;
+        }
+
+        .metric-row {
+            display: grid;
+            grid-template-columns: 120px 1fr;
+            gap: 12px;
+            align-items: center;
+            font-size: 0.85rem;
+        }
+
+        .metric-label {
+            color: var(--muted);
+            font-weight: 500;
+        }
+
+        .metric-value {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text);
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .joint-row {
+            display: grid;
+            grid-template-columns: 100px 80px 1fr;
+            gap: 12px;
+            align-items: center;
+            font-size: 0.8rem;
+            padding: 8px;
+            border-radius: 8px;
+            background: rgba(56, 189, 248, 0.05);
+        }
+
+        .joint-name {
+            font-weight: 600;
+        }
+
+        .joint-coords {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--muted);
+            font-size: 0.75rem;
+        }
+
+        .confidence-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .bar {
+            flex-grow: 1;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.1s ease;
+        }
+
+        .bar-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            min-width: 32px;
+            text-align: right;
+            color: var(--muted);
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>Pose Detection & Tracking</h1>
+        <div>
+            <span id="model-status" class="status-badge loading">Loading...</span>
+            <a href="../index.html" style="margin-left: 15px;">← Home</a>
+        </div>
+    </header>
+
+    <main>
+        <div class="container">
+            <!-- Left: Video Feed -->
+            <article>
+                <h2>Live Video Feed</h2>
+                
+                <figure class="video-container" id="video-container">
+                    <video id="webcam" autoplay playsinline></video>
+                    <canvas id="output_canvas"></canvas>
+                    
+                    <div class="placeholder" id="placeholder">
+                        <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path d="M23 7l-7 5 7 5V7z" />
+                            <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                        </svg>
+                        <p>Enable camera to start tracking pose landmarks</p>
+                    </div>
+                </figure>
+
+                <div class="button-group">
+                    <button class="btn-primary" id="camera-btn" disabled>
+                        Enable Camera
+                    </button>
+                </div>
+            </article>
+
+            <!-- Right: Info Panel -->
+            <section class="info-panel" id="info-panel">
+                <div class="info-section">
+                    <h3>Performance Metrics</h3>
+                    <div class="metric-row">
+                        <span class="metric-label">FPS</span>
+                        <span class="metric-value" id="metric-fps">--</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Latency</span>
+                        <span class="metric-value" id="metric-latency">--</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Resolution</span>
+                        <span class="metric-value" id="metric-resolution">--</span>
+                    </div>
+                </div>
+
+                <div class="info-section">
+                    <h3>Tracked Joints</h3>
+                    <div id="joints-container"></div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script type="module">
+        import { PoseDetector } from "./pose_app.js";
+
+        const video = document.getElementById("webcam");
+        const canvas = document.getElementById("output_canvas");
+        const cameraBtn = document.getElementById("camera-btn");
+        const placeholder = document.getElementById("placeholder");
+        const modelStatus = document.getElementById("model-status");
+        const videoContainer = document.getElementById("video-container");
+
+        let detector;
+        let latestResults = { fps: 0, latency: 0, resolution: "--" };
+        let latestLandmarks = null;
+
+        // Tracked joints for display
+        const trackedJoints = [0, 11, 12, 15, 16, 27, 28];
+        const jointNames = {
+            0: "Nose",
+            11: "L Shoulder",
+            12: "R Shoulder",
+            15: "L Wrist",
+            16: "R Wrist",
+            27: "L Ankle",
+            28: "R Ankle"
+        };
+
+        /**
+         * Callback when detector completes frame inference
+         */
+        function handleResults(result, stats) {
+            latestResults = stats;
+            if (result.landmarks && result.landmarks[0]) {
+                latestLandmarks = result.landmarks[0];
+            }
+        }
+
+        /**
+         * Status change callback
+         */
+        function handleStatusChange(status, message) {
+            console.log(`[Status]: ${status} - ${message}`);
+
+            if (status === "loading") {
+                modelStatus.className = "status-badge loading";
+                modelStatus.textContent = "Loading...";
+                cameraBtn.disabled = true;
+            } else if (status === "ready") {
+                modelStatus.className = "status-badge ready";
+                modelStatus.textContent = "Ready";
+                cameraBtn.disabled = false;
+            } else if (status === "error") {
+                modelStatus.className = "status-badge error";
+                modelStatus.textContent = "Error";
+                cameraBtn.disabled = true;
+                alert(`Error: ${message}`);
+            }
+        }
+
+        // Initialize detector
+        detector = new PoseDetector(video, canvas, {
+            onResults: handleResults,
+            onStatusChange: handleStatusChange,
+            modelComplexity: "lite",
+            drawKeypoints: true,
+            drawConnectors: true
+        });
+
+        detector.init();
+
+        /**
+         * Create joint row elements
+         */
+        function createJointRow(jointIdx) {
+            const row = document.createElement("div");
+            row.className = "joint-row";
+            row.id = `joint-row-${jointIdx}`;
+            row.innerHTML = `
+                <span class="joint-name">${jointNames[jointIdx]}</span>
+                <span class="joint-coords">--</span>
+                <div class="confidence-bar">
+                    <div class="bar">
+                        <div class="bar-fill" style="width: 0%; background-color: var(--accent);"></div>
+                    </div>
+                    <span class="bar-value">--%</span>
+                </div>
+            `;
+            return row;
+        }
+
+        /**
+         * Update UI with latest detection results
+         */
+        function updateUI() {
+            // Update metrics
+            document.getElementById("metric-fps").textContent = latestResults.fps;
+            document.getElementById("metric-latency").textContent = `${latestResults.latency}ms`;
+            document.getElementById("metric-resolution").textContent = latestResults.resolution;
+
+            // Update joint data
+            if (latestLandmarks) {
+                trackedJoints.forEach(idx => {
+                    const lm = latestLandmarks[idx];
+                    const row = document.getElementById(`joint-row-${idx}`);
+                    if (row && lm) {
+                        const vis = lm.visibility ? Math.round(lm.visibility * 100) : 0;
+                        const x = (lm.x * 100).toFixed(1);
+                        const y = (lm.y * 100).toFixed(1);
+                        const z = (lm.z * 100).toFixed(1);
+                        
+                        const coordsSpan = row.querySelector(".joint-coords");
+                        const barFill = row.querySelector(".bar-fill");
+                        const barValue = row.querySelector(".bar-value");
+                        
+                        coordsSpan.textContent = `(${x}, ${y}, ${z})`;
+                        barValue.textContent = `${vis}%`;
+                        barFill.style.width = `${vis}%`;
+                        
+                        // Color code based on visibility
+                        if (vis < 50) {
+                            barFill.style.backgroundColor = "var(--danger)";
+                        } else if (vis < 80) {
+                            barFill.style.backgroundColor = "var(--warning)";
+                        } else {
+                            barFill.style.backgroundColor = "var(--success)";
+                        }
+                    }
+                });
+            }
+        }
+
+        // Initialize joint rows in the container
+        const jointsContainer = document.getElementById("joints-container");
+        trackedJoints.forEach(idx => {
+            jointsContainer.appendChild(createJointRow(idx));
+        });
+
+        // Update UI on every frame with requestAnimationFrame for smooth updates
+        function animateUI() {
+            updateUI();
+            requestAnimationFrame(animateUI);
+        }
+        animateUI();
+
+        /**
+         * Camera button handler
+         */
+        cameraBtn.addEventListener("click", async () => {
+            if (detector.webcamRunning) {
+                detector.stopWebcam();
+                cameraBtn.textContent = "Enable Camera";
+                cameraBtn.className = "btn-primary";
+                placeholder.style.display = "flex";
+                videoContainer.classList.remove("active");
+            } else {
+                cameraBtn.textContent = "Starting...";
+                cameraBtn.disabled = true;
+                
+                await detector.startWebcam();
+                
+                cameraBtn.disabled = false;
+                cameraBtn.textContent = "Stop Camera";
+                cameraBtn.className = "btn-danger";
+                placeholder.style.display = "none";
+                videoContainer.classList.add("active");
+            }
+        });
+
+    </script>
+</body>
+
+</html>
