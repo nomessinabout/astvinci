@@ -10,6 +10,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <!-- Audio Engine -->
+    <script src="../audio.js"></script>
 
     <style>
         :root {
@@ -22,6 +26,7 @@
             --success: #22c55e;
             --warning: #f59e0b;
             --danger: #ef4444;
+            --note-color: #a78bfa;   /* purple (note hue) */
         }
 
         * {
@@ -356,6 +361,38 @@
             text-align: right;
             color: var(--muted);
         }
+
+        .note-display {
+            background: linear-gradient(135deg, rgba(167, 139, 250, 0.1), rgba(99, 102, 241, 0.05));
+            border: 1px solid rgba(167, 139, 250, 0.2);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .note-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--note-color);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 8px;
+        }
+
+        .note-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--note-color);
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: 0.1em;
+        }
+
+        .note-position {
+            font-size: 0.75rem;
+            color: var(--muted);
+            margin-top: 8px;
+            font-family: 'JetBrains Mono', monospace;
+        }
     </style>
 </head>
 
@@ -414,6 +451,15 @@
                 </div>
 
                 <div class="info-section">
+                    <h3>Hand Sonification</h3>
+                    <div class="note-display">
+                        <div class="note-label">Right Hand Note</div>
+                        <div class="note-value" id="current-note">--</div>
+                        <div class="note-position" id="note-position"></div>
+                    </div>
+                </div>
+
+                <div class="info-section">
                     <h3>Tracked Joints</h3>
                     <div id="joints-container"></div>
                 </div>
@@ -423,6 +469,7 @@
 
     <script type="module">
         import { PoseDetector } from "./pose_app.js";
+        import { HandSonifier } from "./hand_sonifier.js";
 
         const video = document.getElementById("webcam");
         const canvas = document.getElementById("output_canvas");
@@ -432,6 +479,7 @@
         const videoContainer = document.getElementById("video-container");
 
         let detector;
+        let sonifier;
         let latestResults = { fps: 0, latency: 0, resolution: "--" };
         let latestLandmarks = null;
 
@@ -454,6 +502,10 @@
             latestResults = stats;
             if (result.landmarks && result.landmarks[0]) {
                 latestLandmarks = result.landmarks[0];
+                // Process hand sonification
+                if (sonifier) {
+                    sonifier.processFrame(latestLandmarks);
+                }
             }
         }
 
@@ -486,6 +538,14 @@
             modelComplexity: "lite",
             drawKeypoints: true,
             drawConnectors: true
+        });
+
+        // Initialize HandSonifier with callback for note changes
+        sonifier = new HandSonifier(canvas.width || 1280, canvas.height || 720, {
+            onNoteChange: (noteInfo) => {
+                document.getElementById('current-note').textContent = noteInfo.note;
+                document.getElementById('note-position').textContent = `Index: ${noteInfo.index} / Confidence: ${(noteInfo.confidence * 100).toFixed(0)}%`;
+            }
         });
 
         detector.init();
@@ -570,6 +630,7 @@
         cameraBtn.addEventListener("click", async () => {
             if (detector.webcamRunning) {
                 detector.stopWebcam();
+                sonifier.reset();
                 cameraBtn.textContent = "Enable Camera";
                 cameraBtn.className = "btn-primary";
                 placeholder.style.display = "flex";
@@ -579,6 +640,14 @@
                 cameraBtn.disabled = true;
                 
                 await detector.startWebcam();
+                
+                // Reinitialize sonifier with actual canvas dimensions
+                sonifier = new HandSonifier(canvas.width, canvas.height, {
+                    onNoteChange: (noteInfo) => {
+                        document.getElementById('current-note').textContent = noteInfo.note;
+                        document.getElementById('note-position').textContent = `Index: ${noteInfo.index} / Confidence: ${(noteInfo.confidence * 100).toFixed(0)}%`;
+                    }
+                });
                 
                 cameraBtn.disabled = false;
                 cameraBtn.textContent = "Stop Camera";
