@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Binaural Pie Chart Sonification</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .app-container {
+            background-color: #020617;
+            border: 1px solid #1e293b;
+            padding: 2.5rem;
+            border-radius: 16px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            max-width: 900px;
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            align-items: center;
+        }
+        @media (max-width: 768px) {
+            .app-container { grid-template-columns: 1fr; }
+        }
+        .info-panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        h1 { margin: 0 0 10px 0; font-size: 1.8rem; color: #fff; }
+        p { color: #94a3b8; font-size: 0.95rem; line-height: 1.5; margin-bottom: 25px; }
+        
+        .play-btn {
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            color: #020617;
+            border: none;
+            padding: 14px 28px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 25px;
+        }
+        .play-btn:hover { transform: translateY(-1px); box-shadow: 0 10px 15px -3px rgba(56, 189, 248, 0.3); }
+        .play-btn:disabled { background: #334155; color: #64748b; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        /* Legend Styles */
+        .legend-item { display: flex; align-items: center; margin-bottom: 12px; font-size: 1rem; }
+        .legend-color { width: 16px; height: 16px; border-radius: 4px; margin-right: 12px; }
+        .legend-text { color: #cbd5e1; }
+        .legend-text strong { color: #fff; }
+
+        /* Chart & Animation Styles */
+        .chart-panel { display: flex; justify-content: center; align-items: center; }
+        #pieChart { width: 100%; max-width: 400px; }
+        .slice { stroke: #020617; stroke-width: 3px; transition: filter 0.2s ease; }
+        .active-slice { filter: brightness(1.25) drop-shadow(0 0 8px rgba(255,255,255,0.2)); }
+        .playhead { fill: #fff; stroke: #38bdf8; stroke-width: 3px; filter: drop-shadow(0 0 6px #38bdf8); }
+        
+        .headphones-note { font-size: 0.8rem; color: #64748b; margin-top: 15px; display: flex; align-items: center; gap: 6px; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="info-panel">
+        <h1>Binaural Pie Chart</h1>
+        <p>
+            An accessibility prototype demonstrating <strong>Strategy B (Strummed Accumulation)</strong>. 
+            The audio sweep travels clockwise around your head. Larger slices play deep, gentle tones first, while smaller slices register as high-pitched, piercing alerts.
+        </p>
+        
+        <button id="playBtn" class="play-btn">Play Sonification</button>
+        
+        <div id="legend"></div>
+        
+        <div class="headphones-note">
+            🎧 Headphones required for 3D HRTF spatialization loop.
+        </div>
+    </div>
+    
+    <div class="chart-panel">
+        <div id="pieChart"></div>
+    </div>
+</div>
+
+<script>
+// --- 1. DATASET DEFINITION ---
+// Inverting Rule: Large value = Low/Gentle pitch. Small value = High/Piercing pitch & higher modulation index.
+const dataset = [
+    { label: "Housing", value: 60, color: "#38bdf8", note: "C4", type: "bass" }, 
+    { label: "Food", value: 30, color: "#818cf8", note: "E4", type: "mid" },    
+    { label: "Entertainment", value: 10, color: "#f472b6", note: "G4", type: "lead" } 
+];
+
+const SWEEP_DURATION = 5; // Total length of 360-degree sweep in seconds
+
+// --- 2. RENDER GRAPHICS (D3.js SVG) ---
+const width = 400, height = 400, radius = 180;
+const svg = d3.select("#pieChart")
+  .append("svg")
+    .attr("viewBox", `0 0 ${width} ${height}`)
+  .append("g")
+    .attr("transform", `translate(${width / 2},${height / 2})`);
+
+const pie = d3.pie().value(d => d.value).sort(null);
+const arc = d3.arc().innerRadius(90).outerRadius(radius).cornerRadius(6).padAngle(0.02);
+
+// Draw Slices
+const arcs = svg.selectAll(".slice")
+    .data(pie(dataset))
+    .enter().append("path")
+    .attr("class", "slice")
+    .attr("d", arc)
+    .attr("fill", d => d.data.color)
+    .attr("id", (d, i) => `slice-${i}`);
+
+// Render HTML Legend
+const legendContainer = d3.select("#legend");
+dataset.forEach(d => {
+    const item = legendContainer.append("div").attr("class", "legend-item");
+    item.append("div").attr("class", "legend-color").style("background-color", d.color);
+    item.append("span").attr("class", "legend-text").html(`<strong>${d.label}:</strong> ${d.value}% (${d.note})`);
+});
+
+// Playhead Dot
+const playhead = svg.append("circle")
+    .attr("class", "playhead")
+    .attr("r", 10)
+    .attr("opacity", 0);
+
+
+// --- 3. AUDIO ENGINE (Tone.js Binaural HRTF) ---
+const playBtn = document.getElementById('playBtn');
+let isPlaying = false;
+
+playBtn.addEventListener('click', async () => {
+    if (isPlaying) return;
+    isPlaying = true;
+    playBtn.disabled = true;
+    playBtn.textContent = "Playing...";
+
+    // Context initialization (browser requirement)
+    await Tone.start();
+    
+    // Reset transport to clean state
+    Tone.Transport.cancel();
+    Tone.Transport.stop();
+    
+    // Master FX Chain for Space & Emotion
+    const reverb = new Tone.Reverb({ roomSize: 0.8, wet: 0.4 }).toDestination();
+    const delay = new Tone.FeedbackDelay("6n", 0.25).connect(reverb);
+
+    const pieData = pie(dataset);
+    const synths = []; // Track synths for cleanup
+    
+    // Map and schedule each slice
+    dataset.forEach((d, i) => {
+        const slice = pieData[i];
+        const startAngle = slice.startAngle; // Radians where slice begins
+        const midAngle = (slice.startAngle + slice.endAngle) / 2; // Midpoint for static spatial marker
+
+        /* BINAURAL HRTF MAPPING
+          Trigonometric circle mapped to Web Audio Coordinates:
+          X: Left (-) to Right (+)
+          Z: Front (-) to Back (+)
+          We place the sound source at the exact angular midpoint of its respective slice.
+        */
+        const panner = new Tone.Panner3D({
+            panningModel: "HRTF",
+            positionX: Math.sin(midAngle),
+            positionY: 0,
+            positionZ: -Math.cos(midAngle), // Negative Z is directly in front
+            rolloffFactor: 1
+        }).connect(delay);
+
+        // Sound Engine Configurations (Applying your custom timbre requests)
+        let synth;
+        if (d.type === "bass") {
+            // Large percentages: Smooth, warm, foundational
+            synth = new Tone.FMSynth({
+                harmonicity: 1, modulationIndex: 1,
+                envelope: { attack: 0.2, decay: 0.2, sustain: 0.9, release: 1.5 }
+            }).connect(panner);
+        } else if (d.type === "mid") {
+            synth = new Tone.FMSynth({
+                harmonicity: 2, modulationIndex: 3,
+                envelope: { attack: 0.1, decay: 0.2, sustain: 0.7, release: 1 }
+            }).connect(panner);
+        } else {
+            // Small percentages: High index, aggressive, sharp attack, piercing velocity
+            synth = new Tone.FMSynth({
+                harmonicity: 4, modulationIndex: 12, // High sidebands = sharp timber
+                envelope: { attack: 0.02, decay: 0.1, sustain: 0.5, release: 0.8 }
+            }).connect(panner);
+        }
+        
+        synths.push({ synth, panner, sliceIndex: i });
+
+        // Calculate trigger point inside the clockwise timeline sweep
+        const triggerDelay = (startAngle / (Math.PI * 2)) * SWEEP_DURATION;
+
+        // Schedule Note On (Accumulative: notes stay sustained once triggered)
+        Tone.Transport.schedule((time) => {
+            synth.triggerAttack(d.note, time);
+            d3.select(`#slice-${i}`).classed("active-slice", true);
+        }, triggerDelay);
+
+        // Schedule Note Off (Graceful collective decay after sweep completes)
+        Tone.Transport.schedule((time) => {
+            synth.triggerRelease(time);
+            d3.select(`#slice-${i}`).classed("active-slice", false);
+        }, SWEEP_DURATION + 0.5);
+    });
+
+    // --- 4. VISUAL PLAYHEAD FRAME LOOP ---
+    playhead.attr("opacity", 1);
+    const startTime = Tone.now();
+    let animationId;
+
+    const updatePlayhead = () => {
+        const timeElapsed = Tone.now() - startTime;
+        
+        if (timeElapsed > SWEEP_DURATION + 2) {
+            // Teardown Engine State
+            playhead.attr("opacity", 0);
+            playBtn.disabled = false;
+            playBtn.textContent = "Play Sonification";
+            isPlaying = false;
+            
+            // Clean up synths and panners
+            synths.forEach(({ synth, panner }) => {
+                synth.dispose();
+                panner.dispose();
+            });
+            synths.length = 0;
+            
+            // Clean up effects
+            reverb.dispose();
+            delay.dispose();
+            
+            Tone.Transport.stop();
+            Tone.Transport.cancel();
+            return;
+        }
+
+        // Compute playhead position coordinates
+        const progress = timeElapsed / SWEEP_DURATION;
+        const currentAngle = progress * Math.PI * 2;
+        
+        // Match D3 structure (0 is top/12 o'clock, moving clockwise)
+        const xPos = Math.sin(currentAngle) * (radius + 20);
+        const yPos = -Math.cos(currentAngle) * (radius + 20);
+
+        playhead.attr("cx", xPos).attr("cy", yPos);
+        
+        animationId = requestAnimationFrame(updatePlayhead);
+    };
+
+    // Execute Timeline
+    Tone.Transport.start();
+    updatePlayhead();
+});
+</script>
+
+</body>
+</html>
