@@ -391,6 +391,68 @@
     </div>
 
     <script>
+        // ── Audio Recording ──────────────────────────────────────
+
+        class MelodyRecorder {
+            constructor() {
+                this.mediaRecorder = null;
+                this.audioChunks = [];
+                this.isRecording = false;
+                this.destination = null;
+            }
+
+            startRecording() {
+                try {
+                    const context = Tone.getContext().rawContext;
+                    this.destination = context.createMediaStreamDestination();
+
+                    // Connect Tone's master output to the recorder
+                    Tone.getDestination().connect(this.destination);
+
+                    this.mediaRecorder = new MediaRecorder(this.destination.stream);
+                    this.audioChunks = [];
+
+                    this.mediaRecorder.ondataavailable = (event) => {
+                        this.audioChunks.push(event.data);
+                    };
+
+                    this.mediaRecorder.onstop = () => {
+                        this.downloadRecording();
+                    };
+
+                    this.mediaRecorder.start();
+                    this.isRecording = true;
+                } catch (e) {
+                    console.error('Failed to start recording:', e);
+                }
+            }
+
+            stopRecording() {
+                if (this.mediaRecorder && this.isRecording) {
+                    this.mediaRecorder.stop();
+                    this.isRecording = false;
+
+                    if (this.destination) {
+                        Tone.getDestination().disconnect(this.destination);
+                    }
+                }
+            }
+
+            downloadRecording() {
+                const audioBlob = new Blob(this.audioChunks, { type: 'audio/webm' });
+                const url = URL.createObjectURL(audioBlob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `melody_${Date.now()}.webm`;
+                link.click();
+                URL.revokeObjectURL(url);
+            }
+        }
+
+        const melodyRecorder = new MelodyRecorder();
+
+        // ── Application State ────────────────────────────────────
+
         let csvData = [];
         let filteredCsvData = [];
         let headers = [];
@@ -400,7 +462,7 @@
         // UI Elements
         let pitchSelect, reverbSelect, delaySelect;
         let scaleSelect, noteSelect, sourceSelect;
-        let generateBtn, stopBtn;
+        let generateBtn, stopBtn, recordBtn;
 
         // Audio & State
         let activeInstrument;
@@ -550,6 +612,20 @@
             stopBtn.mousePressed(() => {
                 logInteraction('playback-stop', 'pressed-stop');
                 Tone.Transport.stop();
+                if (melodyRecorder.isRecording) {
+                    melodyRecorder.stopRecording();
+                }
+            });
+
+            recordBtn = createButton('📥 Record & Download').parent('play-stop-group');
+            recordBtn.mousePressed(() => {
+                if (melodyRecorder.isRecording) {
+                    melodyRecorder.stopRecording();
+                    logInteraction('record-stop', 'stopped-recording');
+                } else {
+                    melodyRecorder.startRecording();
+                    logInteraction('record-start', 'started-recording');
+                }
             });
 
             activeInstrument = ASTAudio.synth;
@@ -741,6 +817,14 @@
                 ASTAudio.delay.wet.rampTo(value.delay, 0.05, time);
                 activeInstrument.triggerAttackRelease(value.note, noteLen, time);
             }, partEvents).start(0);
+
+            const totalTime = generatedSequence.length * stepDur;
+            Tone.Transport.schedule(() => {
+                if (melodyRecorder.isRecording) {
+                    melodyRecorder.stopRecording();
+                }
+            }, `+${totalTime}`);
+
             Tone.Transport.start();
         }
 
