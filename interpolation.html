@@ -485,6 +485,7 @@
     /* =========================================================
        INIT
        ========================================================= */
+    async     /** Load saved melodies, create the first row, and initialize MusicVAE. */
     async function init() {
         loadLibrary();
         setupGlobalControls();
@@ -506,6 +507,7 @@
     /* =========================================================
        LIBRARY (localStorage)
        ========================================================= */
+    /** Read the sequences that can be used as interpolation endpoints. */
     function loadLibrary() {
         const raw = localStorage.getItem('astvinci_sequences');
         state.library = raw ? JSON.parse(raw) : [];
@@ -542,6 +544,7 @@
     /* =========================================================
        GLOBAL CONTROLS
        ========================================================= */
+    /** Connect the tempo, add-row, play-all, and stop controls. */
     function setupGlobalControls() {
         const slider = document.getElementById('bpm-slider');
         const display = document.getElementById('bpm-display');
@@ -555,6 +558,7 @@
         document.getElementById('btn-stop').addEventListener('click', stopPlayback);
     }
 
+    /** Enable interpolation controls after the MusicVAE model is ready. */
     function enableAllInterpolateButtons() {
         document.querySelectorAll('.btn-interpolate').forEach(b => b.disabled = false);
     }
@@ -562,6 +566,7 @@
     /* =========================================================
        ROW MANAGEMENT
        ========================================================= */
+    /** Add an independent interpolation row and render its selection controls. */
     function addRow() {
         const rowId = state.nextRowId++;
         const rowData = {
@@ -576,6 +581,7 @@
         renderRow(rowData);
     }
 
+    /** Remove a row from application state and the page. */
     function removeRow(rowId) {
         state.rows = state.rows.filter(r => r.id !== rowId);
         const el = document.getElementById(`row-${rowId}`);
@@ -585,6 +591,7 @@
     /* =========================================================
        RENDER A SINGLE ROW
        ========================================================= */
+    /** Render one row, chaining its start to the previous row when applicable. */
     function renderRow(rowData) {
         const container = document.getElementById('rows-container');
         const rowIndex = state.rows.indexOf(rowData);
@@ -663,6 +670,7 @@
     /* =========================================================
        INTERPOLATION
        ========================================================= */
+    /** Generate the selected row's endpoints and intermediate MusicVAE melodies. */
     async function runInterpolation(rowId) {
         const rowData = state.rows.find(r => r.id === rowId);
         if (!rowData || !state.modelReady) return;
@@ -713,6 +721,7 @@
     /* =========================================================
        RENDER SEQUENCE STRIP (SVG visualizers)
        ========================================================= */
+    /** Draw sequence previews and attach single-cell playback handlers. */
     function renderStrip(rowData) {
         const strip = document.getElementById(`strip-${rowData.id}`);
         strip.innerHTML = '';
@@ -757,6 +766,7 @@
     /**
      * Play a single NoteSequence using Tone.js step-sequencer style.
      */
+    /** Play one cell using the row's endpoint instruments and effect mappings. */
     async function playSingleSequence(noteSeq, cellId, rowId, index) {
         await Tone.start();
         stopPlayback();
@@ -800,6 +810,7 @@
     /**
      * Play all sequences in a single row, left to right.
      */
+    /** Schedule all generated cells in a row with a continuous instrument fade. */
     async function playRow(rowId) {
         const rowData = state.rows.find(r => r.id === rowId);
         if (!rowData || rowData.sequences.length === 0) return;
@@ -869,6 +880,7 @@
      * Each row is played in isolation so that instrument routing and
      * crossfader state are set up correctly per-row without conflicts.
      */
+    /** Play each populated row in order, stopping early when requested. */
     async function playAllRows() {
         await Tone.start();
         stopPlayback();
@@ -899,6 +911,7 @@
      * Plays a single row and returns a Promise that resolves when
      * the row finishes. Used by playAllRows for sequential chaining.
      */
+    /** Play one row and resolve when its scheduled playback completes. */
     function playRowAsync(rowId) {
         return new Promise(async (resolve) => {
             const rowData = state.rows.find(r => r.id === rowId);
@@ -969,6 +982,7 @@
      * Schedules all notes in a NoteSequence on the Transport.
      * Returns the total duration of the sequence in seconds.
      */
+    /** Schedule notes, endpoint-instrument blending, and interpolated effects. */
     function scheduleNoteSequence(noteSeq, startTime, instA, instB, fadeStart, fadeEnd, index, fxA, fxB, enableCrossfadeSchedule = true) {
         const stepDuration = Tone.Time('16n').toSeconds();
         const sequenceDuration = NUM_STEPS * stepDuration;
@@ -1013,6 +1027,7 @@
         return sequenceDuration;
     }
 
+    /** Cancel all scheduled audio and clear the active visual highlight. */
     function stopPlayback() {
         state.playing = false;
         Tone.Transport.stop();
@@ -1023,6 +1038,7 @@
     /* =========================================================
        HIGHLIGHT HELPERS
        ========================================================= */
+    /** Mark the currently playing sequence cell and scroll it into view. */
     function highlightCell(cellId) {
         clearHighlight();
         const el = document.getElementById(cellId);
@@ -1033,6 +1049,7 @@
         state.currentPlayingCellId = cellId;
     }
 
+    /** Remove the playing style from the previously highlighted cell. */
     function clearHighlight() {
         if (state.currentPlayingCellId) {
             const el = document.getElementById(state.currentPlayingCellId);

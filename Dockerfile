@@ -1,15 +1,14 @@
-# Use the official Nginx image as the base
+# Serve the static site with the official lightweight Nginx image.
 FROM nginx:alpine
 
-# Copy your custom configuration file into the Nginx directory
+# Install the site-specific static-file and interaction-log configuration.
 COPY nginx.conf /etc/nginx/nginx.conf
 
-# Copy all static files and directories (including datasets/) to the Nginx html directory
-# The .dockerignore file ensures we don't copy .git or other unnecessary files
+# Publish HTML, scripts, movement assets, and datasets under Nginx's document root.
 COPY . /usr/share/nginx/html/
 
-# Expose port 80 to the outside world
+# Document the HTTP port used by the container.
 EXPOSE 80
 
-# The default command to start Nginx is already inherited from the base image
+# Keep Nginx in the foreground so it remains the container's main process.
 CMD ["nginx", "-g", "daemon off;"]

@@ -182,16 +182,19 @@
         let sequences = [];
         let currentPart = null;
 
+        /** Load the browser's saved sequences and render their cards. */
         function init() {
             loadSequences();
             renderLibrary();
         }
 
+        /** Read saved melody data from this origin's local storage. */
         function loadSequences() {
             const stored = localStorage.getItem('astvinci_sequences');
             sequences = stored ? JSON.parse(stored) : [];
         }
 
+        /** Render sequence cards or the empty-library guidance state. */
         function renderLibrary() {
             const container = document.getElementById('library-container');
             if (sequences.length === 0) {
@@ -228,6 +231,7 @@
             `).join('');
         }
 
+        /** Load a sequence's instrument and schedule its notes and effect values. */
         async function playSequence(index) {
             const playBtn = document.querySelectorAll('.play-btn')[index];
             const originalText = playBtn.innerText;
@@ -265,6 +269,7 @@
             }
         }
 
+        /** Stop the transport and dispose the currently scheduled sequence. */
         function stopPlayback() {
             Tone.Transport.stop();
             if (currentPart) {
@@ -273,6 +278,7 @@
             }
         }
 
+        /** Remove one saved sequence and refresh the persisted library view. */
         function deleteSequence(index) {
             console.log("Deleting sequence at index:", index);
             stopPlayback();
@@ -283,9 +289,7 @@
         }
 
         /**
-         * Download the sequence as a .mid file.
-         * Uses absolute time in seconds (not Tone.js notation) so the
-         * resulting MIDI file is compatible with VS Code and other editors.
+         * Export a saved sequence as a MIDI file at the library's 120 BPM tempo.
          */
         function downloadMidi(index) {
             const seqData = sequences[index];

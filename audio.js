@@ -226,6 +226,7 @@
      * Loads an instrument by name if not already loaded.
      * @param {string} name - The key from instrumentConfigs or 'Synthesizer'.
      * @returns {Promise<Tone.Instrument>}
+     * Reuses cached instruments and in-flight loads; unknown names use the synth.
      */
     function getInstrument(name) {
         if (name === 'Synthesizer') return Promise.resolve(synth);

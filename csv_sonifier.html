@@ -394,6 +394,7 @@
         // ── Audio Recording ──────────────────────────────────────
 
         class MelodyRecorder {
+            /** Initialize recording state for Tone.js output capture. */
             constructor() {
                 this.mediaRecorder = null;
                 this.audioChunks = [];
@@ -401,6 +402,7 @@
                 this.destination = null;
             }
 
+            /** Route the Tone.js master output into a browser MediaRecorder. */
             startRecording() {
                 try {
                     const context = Tone.getContext().rawContext;
@@ -427,6 +429,7 @@
                 }
             }
 
+            /** Stop the active capture and disconnect its recording destination. */
             stopRecording() {
                 if (this.mediaRecorder && this.isRecording) {
                     this.mediaRecorder.stop();
@@ -438,6 +441,7 @@
                 }
             }
 
+            /** Turn the captured audio chunks into a downloadable WebM file. */
             downloadRecording() {
                 const audioBlob = new Blob(this.audioChunks, { type: 'audio/webm' });
                 const url = URL.createObjectURL(audioBlob);
@@ -481,6 +485,7 @@
 
         // ── Dataset loading ──────────────────────────────────────
 
+        /** Load the dataset manifest and populate the dataset selector. */
         async function loadDatasetManifest() {
             try {
                 const res = await fetch('datasets/datasets.json');
@@ -497,6 +502,7 @@
             }
         }
 
+        /** Load a selected dataset, update its metadata, and initialize its controls. */
         async function handleDatasetChange() {
             const id = document.getElementById('dataset-select').value;
             logInteraction('dataset-change', id);
@@ -563,6 +569,7 @@
 
         // ── p5 setup ─────────────────────────────────────────────
 
+        /** Create the p5 canvas, UI controls, event handlers, and initial dataset. */
         function setup() {
             // Start with a small canvas; fitCanvas will resize it
             let canvas = createCanvas(100, 100);
@@ -637,6 +644,7 @@
 
             // Auto-regenerate visualizer on any form change
             let regenTimer = null;
+            /** Debounce visualizer regeneration while the user changes mappings. */
             function scheduleRegen() {
                 clearTimeout(regenTimer);
                 regenTimer = setTimeout(() => { generateSequence(); }, 80);
@@ -670,7 +678,7 @@
                 });
         }
 
-        /** Resize the p5 canvas to exactly fill #canvas-wrapper */
+        /** Resize the p5 canvas to exactly fill #canvas-wrapper. */
         function fitCanvas() {
             const wrapper = document.getElementById('canvas-wrapper');
             const w = wrapper.clientWidth;
@@ -680,10 +688,12 @@
             }
         }
 
+        /** Keep the visualization canvas fitted after a browser-window resize. */
         function windowResized() {
             fitCanvas();
         }
 
+        /** Select the synth or load and activate the chosen sampled instrument. */
         function handleSourceChange() {
             let val = sourceSelect.value();
             if (val === 'Synthesizer') {
@@ -708,6 +718,7 @@
             }
         }
 
+        /** Fill mapping dropdowns with fields permitted for the current dataset. */
         function populateDropdowns() {
             pitchSelect.elt.innerHTML = '';
             reverbSelect.elt.innerHTML = '';
@@ -731,6 +742,7 @@
             delaySelect.selected('None');
         }
 
+        /** Scale numeric column values into the 0–1 range used by sound mappings. */
         function normalizeArr(arr) {
             let nums = arr.filter(v => typeof v === 'number');
             if (nums.length === 0) return arr.map(() => 0);
@@ -744,6 +756,7 @@
             });
         }
 
+        /** Apply a bounded row offset and regenerate the sequence visualization. */
         function updateOffset(delta) {
             let input = document.getElementById('offset-input');
             let current = parseInt(input.value) || 0;
@@ -753,6 +766,7 @@
             generateSequence();
         }
 
+        /** Convert the selected, filtered CSV rows into notes and effect values. */
         function generateSequence() {
             if (!filteredCsvData.length) return false;
 
@@ -800,6 +814,7 @@
             return true;
         }
 
+        /** Start audio, schedule the generated notes, and stop recording at the end. */
         async function generateAndPlay() {
             await Tone.start();
             logInteraction('playback-start', 'pressed-play');
@@ -828,6 +843,7 @@
             Tone.Transport.start();
         }
 
+        /** Draw the piano-roll sequence, playhead, and hovered-row tooltip. */
         function draw() {
             // Continuously check canvas size matches wrapper
             fitCanvas();
@@ -997,6 +1013,7 @@
 
         // ── Filter bar ───────────────────────────────────────────
 
+        /** Build categorical filter controls from the active dataset metadata. */
         function buildFilterBar() {
             const bar = document.getElementById('filter-bar');
             bar.innerHTML = '';
@@ -1051,6 +1068,7 @@
             bar.classList.add('visible');
         }
 
+        /** Recompute the visible/playable CSV rows from the selected filters. */
         function applyFilters() {
             const bar = document.getElementById('filter-bar');
             const selects = bar.querySelectorAll('select[data-filter-field]');
@@ -1068,6 +1086,7 @@
 
         // ── Save to library ──────────────────────────────────────
 
+        /** Save the current melody and its sonification settings in local storage. */
         function saveToLibrary() {
             if (!generatedSequence || generatedSequence.length === 0) {
                 if (!generateSequence()) return;

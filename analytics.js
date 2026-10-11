@@ -1,3 +1,6 @@
+/**
+ * Return the persistent anonymous identifier used to associate browser events.
+ */
 function getUserId() {
     let userId = localStorage.getItem('user_id');
     if (!userId) {
@@ -8,6 +11,9 @@ function getUserId() {
     return userId;
 }
 
+/**
+ * Send one interaction event to the Nginx logging location.
+ */
 function logInteraction(elementName, actionType) {
     const userId = getUserId();
     // Include the userId in the URL parameters

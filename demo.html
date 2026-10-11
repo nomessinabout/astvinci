@@ -150,6 +150,7 @@ const playhead = svg.append("circle")
 const playBtn = document.getElementById('playBtn');
 let isPlaying = false;
 
+// Run one complete chart sweep, scheduling audio and updating its playhead.
 playBtn.addEventListener('click', async () => {
     if (isPlaying) return;
     isPlaying = true;
@@ -234,6 +235,7 @@ playBtn.addEventListener('click', async () => {
     const startTime = Tone.now();
     let animationId;
 
+    // Animate the marker until the scheduled notes and their release tails finish.
     const updatePlayhead = () => {
         const timeElapsed = Tone.now() - startTime;
         
